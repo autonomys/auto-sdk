@@ -147,6 +147,7 @@ describe('getNode', () => {
   it.each([
     ['a chunk node', chunk],
     ['a node with links', root],
+    ['a node without data', { Links: root.Links }],
     [
       'a node with named and sized links',
       {
