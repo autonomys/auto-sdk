@@ -48,8 +48,14 @@
     "enabled": true,
     "schedule": ["before 5am on monday"]
   },
-  "includePaths": ["package.json", "**/package.json", ".github/workflows/*.yaml"],
-  "dependencyDashboard": true,
+  "includePaths": [
+    "package.json",
+    "**/package.json",
+    ".github/workflows/*.yaml"
+  ],
+  "dependencyDashboard": {
+    "enabled": true
+  },
   "prHourlyLimit": 2,
   "prConcurrentLimit": 10,
   "minimumReleaseAge": "3 days",
