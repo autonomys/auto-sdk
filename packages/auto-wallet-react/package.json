@@ -36,7 +36,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^0.577.0",
-    "tailwind-merge": "^2.6.1"
+    "tailwind-merge": "^2.6.2"
   },
   "devDependencies": {
     "@rollup/plugin-commonjs": "^29.0.3",
