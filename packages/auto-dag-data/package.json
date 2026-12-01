@@ -42,7 +42,7 @@
     "@autonomys/asynchronous": "^1.7.0",
     "@ipld/dag-pb": "^4.1.7",
     "@webbuf/blake3": "^3.8.1",
-    "@webbuf/fixedbuf": "^3.8.0",
+    "@webbuf/fixedbuf": "^3.8.1",
     "@webbuf/webbuf": "^3.8.0",
     "buffer": "^6.0.3",
     "fflate": "^0.8.3",

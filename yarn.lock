@@ -88,7 +88,7 @@ __metadata:
     "@ipld/dag-pb": "npm:^4.1.7"
     "@types/jest": "npm:^29.5.14"
     "@webbuf/blake3": "npm:^3.8.1"
-    "@webbuf/fixedbuf": "npm:^3.8.0"
+    "@webbuf/fixedbuf": "npm:^3.8.1"
     "@webbuf/webbuf": "npm:^3.8.0"
     blockstore-core: "npm:^5.0.4"
     buffer: "npm:^6.0.3"
@@ -11072,12 +11072,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@webbuf/fixedbuf@npm:^3.8.0":
-  version: 3.8.0
-  resolution: "@webbuf/fixedbuf@npm:3.8.0"
+"@webbuf/fixedbuf@npm:^3.8.1":
+  version: 3.8.1
+  resolution: "@webbuf/fixedbuf@npm:3.8.1"
   peerDependencies:
-    "@webbuf/webbuf": ^3.8.0
-  checksum: 10c0/641389c0bcef2b7ceb065cc6f33401741e85d5712c0cb02a08906e90bee91224caccf4f5c0e735f23d030c054707c775f1dad7ce46e1a229fe0604b4769f215b
+    "@webbuf/webbuf": ^3.8.1
+  checksum: 10c0/44107662626ec54f064ae306ce6f006da293c71d1524142edc1c5cd26a9c8daa60a6297af669be4c08f994d58a6b3454330a89ee3cfa0c03b0adb4be30f12b73
   languageName: node
   linkType: hard
 
