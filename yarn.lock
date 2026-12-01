@@ -160,7 +160,7 @@ __metadata:
     rollup-plugin-peer-deps-external: "npm:^2.2.4"
     storybook: "npm:^7.6.24"
     stream-browserify: "npm:^3.0.0"
-    tailwind-merge: "npm:^2.6.1"
+    tailwind-merge: "npm:^2.6.2"
     tailwindcss: "npm:^3.4.19"
     tailwindcss-animate: "npm:^1.0.7"
     typescript: "npm:^5.9.3"
@@ -300,7 +300,7 @@ __metadata:
     lucide-react: "npm:^0.577.0"
     rollup: "npm:^4.62.2"
     rollup-plugin-peer-deps-external: "npm:^2.2.4"
-    tailwind-merge: "npm:^2.6.1"
+    tailwind-merge: "npm:^2.6.2"
     tslib: "npm:^2.8.1"
     typescript: "npm:^5.9.3"
   peerDependencies:
@@ -24211,10 +24211,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"tailwind-merge@npm:^2.6.1":
-  version: 2.6.1
-  resolution: "tailwind-merge@npm:2.6.1"
-  checksum: 10c0/f9b5d7ba37f6c6dc7bb7a090f08252e8d827b5abfc1031bf468c5274ce104409e7952a0075a3e009aab53adda8c6d133bc1dd9d3427e2ae5bc00306f9ce1fbff
+"tailwind-merge@npm:^2.6.2":
+  version: 2.6.2
+  resolution: "tailwind-merge@npm:2.6.2"
+  checksum: 10c0/b6b1e70a1dfc93fc4c6713a3d3bf3adf181435ab89e3a5282e2734d7911c52fa2bd0cb83e33ae3e852b6c1656961687494447f8dc1c06efe2e17105990902027
   languageName: node
   linkType: hard
 
