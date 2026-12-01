@@ -147,7 +147,7 @@ __metadata:
     dompurify: "npm:^3.4.17"
     events: "npm:^3.3.0"
     lucide-react: "npm:^0.577.0"
-    next: "npm:^15.5.19"
+    next: "npm:^15.5.29"
     postcss: "npm:^8.5.16"
     postcss-cli: "npm:^11.0.1"
     postcss-loader: "npm:^8.2.1"
@@ -19824,7 +19824,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"next@npm:^15.5.19":
+"next@npm:^15.5.29":
   version: 15.5.29
   resolution: "next@npm:15.5.29"
   dependencies:
