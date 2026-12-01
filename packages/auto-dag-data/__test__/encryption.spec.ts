@@ -8,7 +8,7 @@ import {
   encryptFile,
   EncryptionAlgorithm,
   FileData,
-} from '../src'
+} from '../src/index.js'
 
 const awaitIterable = async (it: AwaitIterable<Buffer>) => {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- only drains the iterable
