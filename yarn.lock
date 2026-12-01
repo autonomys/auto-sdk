@@ -46,7 +46,7 @@ __metadata:
     interface-store: "npm:^6.0.3"
     jest: "npm:^29.7.0"
     readable-stream: "npm:^3.6.2"
-    ts-jest: "npm:^29.4.11"
+    ts-jest: "npm:^29.4.15"
     typescript: "npm:^5.9.3"
   languageName: unknown
   linkType: soft
@@ -61,7 +61,7 @@ __metadata:
     eslint: "npm:^10.10.0"
     ethers: "npm:6.17.0"
     jest: "npm:^29.7.0"
-    ts-jest: "npm:^29.4.11"
+    ts-jest: "npm:^29.4.15"
     typescript: "npm:^5.9.3"
   languageName: unknown
   linkType: soft
@@ -74,7 +74,7 @@ __metadata:
     "@types/jest": "npm:^29.5.14"
     eslint: "npm:^10.10.0"
     jest: "npm:^29.7.0"
-    ts-jest: "npm:^29.4.11"
+    ts-jest: "npm:^29.4.15"
     typescript: "npm:^5.9.3"
     zod: "npm:^3.25.76"
   languageName: unknown
@@ -99,7 +99,7 @@ __metadata:
     protobufjs: "npm:^7.6.4"
     protons: "npm:^7.7.0"
     protons-runtime: "npm:^5.6.0"
-    ts-jest: "npm:^29.4.11"
+    ts-jest: "npm:^29.4.15"
     typescript: "npm:^5.9.3"
   languageName: unknown
   linkType: soft
@@ -205,7 +205,7 @@ __metadata:
     process: "npm:^0.11.10"
     rollup-plugin-jscc: "npm:^2.0.0"
     stream: "npm:^0.0.3"
-    ts-jest: "npm:^29.4.11"
+    ts-jest: "npm:^29.4.15"
     tslib: "npm:^2.8.1"
     typescript: "npm:^5.9.3"
     zod: "npm:^3.25.76"
@@ -220,7 +220,7 @@ __metadata:
     "@autonomys/auto-drive": "npm:^1.7.0"
     "@types/jest": "npm:^29.5.14"
     jest: "npm:^29.7.0"
-    ts-jest: "npm:^29.4.11"
+    ts-jest: "npm:^29.4.15"
     typescript: "npm:^5.9.3"
   languageName: unknown
   linkType: soft
@@ -262,7 +262,7 @@ __metadata:
     jest: "npm:^29.7.0"
     lerna: "npm:^9.0.7"
     prettier: "npm:^3.10.1"
-    ts-jest: "npm:^29.4.11"
+    ts-jest: "npm:^29.4.15"
     typescript: "npm:^5.9.3"
   languageName: unknown
   linkType: soft
@@ -279,7 +279,7 @@ __metadata:
     "@types/jest": "npm:^29.5.14"
     eslint: "npm:^10.10.0"
     jest: "npm:^29.7.0"
-    ts-jest: "npm:^29.4.11"
+    ts-jest: "npm:^29.4.15"
     typescript: "npm:^5.9.3"
   languageName: unknown
   linkType: soft
@@ -320,7 +320,7 @@ __metadata:
     "@talismn/connect-wallets": "npm:^1.2.8"
     "@types/jest": "npm:^29.5.14"
     jest: "npm:^29.7.0"
-    ts-jest: "npm:^29.4.11"
+    ts-jest: "npm:^29.4.15"
     typescript: "npm:^5.9.3"
     zustand: "npm:^5.0.14"
   languageName: unknown
@@ -336,7 +336,7 @@ __metadata:
     eslint: "npm:^10.10.0"
     ethers: "npm:^6.17.0"
     jest: "npm:^29.7.0"
-    ts-jest: "npm:^29.4.11"
+    ts-jest: "npm:^29.4.15"
     typescript: "npm:^5.9.3"
   peerDependencies:
     ethers: ^6.0.0
@@ -419,7 +419,7 @@ __metadata:
     "@types/node": "npm:^20.19.43"
     ethers: "npm:^6.17.0"
     jest: "npm:^29.7.0"
-    ts-jest: "npm:^29.4.11"
+    ts-jest: "npm:^29.4.15"
     tsx: "npm:^4.23.15"
     typescript: "npm:^5.9.3"
   languageName: unknown
@@ -432,7 +432,7 @@ __metadata:
     "@types/jest": "npm:^29.5.14"
     "@types/websocket": "npm:^1.0.10"
     jest: "npm:^29.7.0"
-    ts-jest: "npm:^29.4.11"
+    ts-jest: "npm:^29.4.15"
     typescript: "npm:^5.9.3"
     websocket: "npm:^1.0.35"
     zod: "npm:^3.25.76"
@@ -16283,7 +16283,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"handlebars@npm:^4.7.7, handlebars@npm:^4.7.9":
+"handlebars@npm:^4.7.10, handlebars@npm:^4.7.7":
   version: 4.7.10
   resolution: "handlebars@npm:4.7.10"
   dependencies:
@@ -23138,7 +23138,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"semver@npm:^7.6.2, semver@npm:^7.8.0":
+"semver@npm:^7.6.2":
   version: 7.8.3
   resolution: "semver@npm:7.8.3"
   bin:
@@ -23165,7 +23165,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"semver@npm:^7.8.6":
+"semver@npm:^7.8.5, semver@npm:^7.8.6":
   version: 7.8.6
   resolution: "semver@npm:7.8.6"
   bin:
@@ -24687,21 +24687,21 @@ __metadata:
   languageName: node
   linkType: hard
 
-"ts-jest@npm:^29.4.11":
-  version: 29.4.11
-  resolution: "ts-jest@npm:29.4.11"
+"ts-jest@npm:^29.4.15":
+  version: 29.4.15
+  resolution: "ts-jest@npm:29.4.15"
   dependencies:
     bs-logger: "npm:^0.2.6"
     fast-json-stable-stringify: "npm:^2.1.0"
-    handlebars: "npm:^4.7.9"
+    handlebars: "npm:^4.7.10"
     json5: "npm:^2.2.3"
     lodash.memoize: "npm:^4.1.2"
     make-error: "npm:^1.3.6"
-    semver: "npm:^7.8.0"
+    semver: "npm:^7.8.5"
     type-fest: "npm:^4.41.0"
     yargs-parser: "npm:^21.1.1"
   peerDependencies:
-    "@babel/core": ">=7.0.0-beta.0 <8"
+    "@babel/core": ">=7.0.0-beta.0 <9"
     "@jest/transform": ^29.0.0 || ^30.0.0
     "@jest/types": ^29.0.0 || ^30.0.0
     babel-jest: ^29.0.0 || ^30.0.0
@@ -24723,7 +24723,7 @@ __metadata:
       optional: true
   bin:
     ts-jest: cli.js
-  checksum: 10c0/f9e6ab3235f33088c4d6441da97d4b03b1fe9c21f4d859d7acf3f325ea36471a6c1ea9301f445b2670efa1a391dcddc31ecd8641a2d673752d074136311b8480
+  checksum: 10c0/99f8f71c0ee07adc036cf8917eadb29a2a5e002ed695e568c464a51661352a042bf69539d29a3e2c43773fc4e7525d47eae6dfabef45277b3a85a6d2a28a1071
   languageName: node
   linkType: hard
 
