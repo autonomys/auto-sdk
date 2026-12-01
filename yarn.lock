@@ -231,7 +231,7 @@ __metadata:
     "@autonomys/auto-agents": "npm:^1.7.0"
     "@autonomys/auto-drive": "npm:^1.7.0"
     "@modelcontextprotocol/sdk": "npm:^1.29.0"
-    "@types/node": "npm:22.20.1"
+    "@types/node": "npm:22.20.7"
     ts-node: "npm:^10.9.2"
     typescript: "npm:^5.9.3"
     zod: "npm:^3.25 || ^4.0"
@@ -10440,12 +10440,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/node@npm:22.20.1":
-  version: 22.20.1
-  resolution: "@types/node@npm:22.20.1"
+"@types/node@npm:22.20.7":
+  version: 22.20.7
+  resolution: "@types/node@npm:22.20.7"
   dependencies:
     undici-types: "npm:~6.21.0"
-  checksum: 10c0/f2ba54d3d1fb92e1c57c78d32c3a17655b1e87363b707136f55c422b4838d4054901ce5d27f75bb0e5ecb7ebfee3804e0987822d22b473473008091857a09353
+  checksum: 10c0/f8c37287f51bab167d2698cad9ddc0817d42f18daad60a5145b54d83bda14a6916b0cb6528df31b151546140d8982026f587be1efe73f54c7eec2bc92986c05b
   languageName: node
   linkType: hard
 
