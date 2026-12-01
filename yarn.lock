@@ -89,7 +89,7 @@ __metadata:
     "@types/jest": "npm:^29.5.14"
     "@webbuf/blake3": "npm:^3.8.1"
     "@webbuf/fixedbuf": "npm:^3.8.1"
-    "@webbuf/webbuf": "npm:^3.8.0"
+    "@webbuf/webbuf": "npm:^3.8.1"
     blockstore-core: "npm:^5.0.4"
     buffer: "npm:^6.0.3"
     fflate: "npm:^0.8.3"
@@ -11081,10 +11081,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@webbuf/webbuf@npm:^3.8.0":
-  version: 3.8.0
-  resolution: "@webbuf/webbuf@npm:3.8.0"
-  checksum: 10c0/7538b4414f3e4c1d7dd65d0f7bc3e3bf1437b003b5739238c3ce67199fa5af4cd04e4b6517ca5cec556df6672c59b078dcacb5d8aaf6178bbc452eca570ef03d
+"@webbuf/webbuf@npm:^3.8.1":
+  version: 3.8.1
+  resolution: "@webbuf/webbuf@npm:3.8.1"
+  checksum: 10c0/17c6fb8cc832eb144317db0d22c26ec5320eb84295ec9b56f66c3b2e7ebc99bbff120ca6be9a6b77d7b8e484a3d53e25567291b0e7b3dd043db0d11f2e6816ad
   languageName: node
   linkType: hard
 
