@@ -95,7 +95,7 @@ __metadata:
     fflate: "npm:^0.8.3"
     interface-store: "npm:^6.0.3"
     jest: "npm:^29.7.0"
-    multiformats: "npm:^13.4.2"
+    multiformats: "npm:^14.0.7"
     protobufjs: "npm:^7.6.4"
     protons: "npm:^7.7.0"
     protons-runtime: "npm:^5.6.0"
@@ -19701,7 +19701,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"multiformats@npm:^13.3.6, multiformats@npm:^13.4.2":
+"multiformats@npm:^13.3.6":
   version: 13.4.2
   resolution: "multiformats@npm:13.4.2"
   checksum: 10c0/b7be09b8bf8198d601c8f8c9a358b9a6aca5a14d61239a84f88d8266322e4e7c3015fe7bdf88b589b9993a4abb752defabb932719d1b457a53277e264c4cee11
@@ -19712,6 +19712,13 @@ __metadata:
   version: 14.0.0
   resolution: "multiformats@npm:14.0.0"
   checksum: 10c0/ec4b7d5ffa9dfb5b18274afb41c105c2d410e758b2c9242fdfbd938972c3a9796cabba74c214158b8732a41e1b5ba3c106c9dd5f1b7b19c4669c8f45b91db5cd
+  languageName: node
+  linkType: hard
+
+"multiformats@npm:^14.0.7":
+  version: 14.0.8
+  resolution: "multiformats@npm:14.0.8"
+  checksum: 10c0/cb94e4798fd89b9fd245aa8457052358249c54f24e09fd3e68757a33688c23b1392c65819efdcf00855dc559b481cb4a9fce3d898053ddb75a69e5ecd81bd5ce
   languageName: node
   linkType: hard
 
