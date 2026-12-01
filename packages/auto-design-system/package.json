@@ -80,7 +80,7 @@
     "next": "^15.5.29",
     "postcss": "^8.5.34",
     "postcss-cli": "^11.0.1",
-    "postcss-loader": "^8.2.1",
+    "postcss-loader": "^8.2.2",
     "process": "^0.11.10",
     "react": "18.3.1",
     "react-dom": "18.3.1",
