@@ -87,7 +87,7 @@ __metadata:
     "@autonomys/asynchronous": "npm:^1.7.0"
     "@ipld/dag-pb": "npm:^4.1.7"
     "@types/jest": "npm:^29.5.14"
-    "@webbuf/blake3": "npm:^3.8.0"
+    "@webbuf/blake3": "npm:^3.8.1"
     "@webbuf/fixedbuf": "npm:^3.8.0"
     "@webbuf/webbuf": "npm:^3.8.0"
     blockstore-core: "npm:^5.0.4"
@@ -11062,13 +11062,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@webbuf/blake3@npm:^3.8.0":
-  version: 3.8.0
-  resolution: "@webbuf/blake3@npm:3.8.0"
+"@webbuf/blake3@npm:^3.8.1":
+  version: 3.8.1
+  resolution: "@webbuf/blake3@npm:3.8.1"
   peerDependencies:
-    "@webbuf/fixedbuf": ^3.8.0
-    "@webbuf/webbuf": ^3.8.0
-  checksum: 10c0/b0538b787f425a3e3330ff0761f1814cecf59f1531826431848d008f56060b4ffcd91e720295393d7f5e57df1c0f877b5a4579e2286f629a5b97309031e720d9
+    "@webbuf/fixedbuf": ^3.8.1
+    "@webbuf/webbuf": ^3.8.1
+  checksum: 10c0/685f9b61f3d12a8303d6eb710627286455bf10c9e1d7dbe84c636924feb5d713ba7a4bd4e6d4fab3e4ed9bcefbaea77377a52cc541e993f871f88344016cf773
   languageName: node
   linkType: hard
 
