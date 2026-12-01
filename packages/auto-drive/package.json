@@ -58,7 +58,7 @@
     "mime-db": "^1.54.0",
     "process": "^0.11.10",
     "stream": "^0.0.3",
-    "zod": "^3.25.76"
+    "zod": "^4.0.0"
   },
   "gitHead": "ef4c21d683cad697f7015e52becd399a8ca2ed84"
 }
