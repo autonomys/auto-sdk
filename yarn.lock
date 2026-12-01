@@ -343,7 +343,7 @@ __metadata:
     "@tailwindcss/forms": "npm:^0.5.11"
     autoprefixer: "npm:^10.7.1"
     cssnano: "npm:^8.0.10"
-    fs-extra: "npm:^11.3.6"
+    fs-extra: "npm:^11.4.1"
     postcss: "npm:^8.5.34"
     postcss-import: "npm:^16.1.1"
     rollup: "npm:^4.62.2"
@@ -9584,14 +9584,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"fs-extra@npm:^11.3.6":
-  version: 11.3.6
-  resolution: "fs-extra@npm:11.3.6"
+"fs-extra@npm:^11.4.1":
+  version: 11.4.1
+  resolution: "fs-extra@npm:11.4.1"
   dependencies:
     graceful-fs: "npm:^4.2.0"
     jsonfile: "npm:^6.0.1"
     universalify: "npm:^2.0.0"
-  checksum: 10c0/191c96bf71519fe08595f7920b6e568f6e44b48ed968624f35cb3bb7f4f9b05718b99cd6bf81938c0f7b1daa6d151383c33e0cbfdfe4d95419d7ea121de8e91a
+  checksum: 10c0/15fafc34e0b6c1b59f0f92aae90b5fab44129ad7ebc1362cc593f2dec1d8a765b7b70b40e2bc779ee146f6ff13a736a065ddb991e5b597e294919ccb0c8ff834
   languageName: node
   linkType: hard
 
