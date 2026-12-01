@@ -257,7 +257,7 @@ __metadata:
     "@typescript-eslint/parser": "npm:^8.70.0"
     eslint: "npm:^10.10.0"
     eslint-config-prettier: "npm:^10.1.9"
-    globals: "npm:^17.12.0"
+    globals: "npm:^17.14.0"
     husky: "npm:^9.1.7"
     jest: "npm:^29.7.0"
     lerna: "npm:^9.0.7"
@@ -16232,10 +16232,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"globals@npm:^17.12.0":
-  version: 17.12.0
-  resolution: "globals@npm:17.12.0"
-  checksum: 10c0/8325cf8818c848871d17c32974c2c74e9c5f09c1b0e04421886f64f21e77c3e95f3ba25586743895a73acd860ada151132481d87d44a1f12993ae7758a694d03
+"globals@npm:^17.14.0":
+  version: 17.14.0
+  resolution: "globals@npm:17.14.0"
+  checksum: 10c0/422d17c24e87170d4aa566b97a53339ae451c2f4d78512594a7ca951cdb939bc4a85c10071e6dcf77ca63de48713a77f2e71eb9214e44880233dff2090e92731
   languageName: node
   linkType: hard
 
