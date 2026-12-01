@@ -54,7 +54,7 @@
     "@autonomys/auto-utils": "^1.7.0",
     "blockstore-core": "^5.0.4",
     "buffer": "^6.0.3",
-    "jszip": "^3.10.1",
+    "jszip": "^3.10.2",
     "mime-db": "^1.54.0",
     "process": "^0.11.10",
     "stream": "^0.0.3",
