@@ -48,11 +48,7 @@
     "enabled": true,
     "schedule": ["before 5am on monday"]
   },
-  "includePaths": [
-    "package.json",
-    "**/package.json",
-    ".github/workflows/*.yaml"
-  ],
+  "includePaths": ["package.json", "**/package.json", ".github/workflows/*.yaml"],
   "dependencyDashboard": {
     "enabled": true
   },
