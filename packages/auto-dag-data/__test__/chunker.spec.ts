@@ -1,5 +1,5 @@
 import { BaseBlockstore, MemoryBlockstore } from 'blockstore-core'
-import { cidOfNode, cidToString, createFileChunkIpldNode, fileBuilders } from '../src'
+import { cidOfNode, cidToString, createFileChunkIpldNode, fileBuilders } from '../src/index.js'
 import {
   DEFAULT_MAX_CHUNK_SIZE,
   LINK_SIZE_IN_BYTES,
@@ -11,9 +11,14 @@ import {
   processFolderToIPLDFormat,
   processMetadataToIPLDFormat,
   validateFilenameLength,
-} from '../src/ipld/chunker'
-import { createNode, decodeNode, encodeNode, PBNode } from '../src/ipld/utils'
-import { fileMetadata, IPLDNodeData, MetadataType, OffchainMetadata } from '../src/metadata'
+} from '../src/ipld/chunker.js'
+import { createNode, decodeNode, encodeNode, PBNode } from '../src/ipld/utils.js'
+import {
+  fileMetadata,
+  IPLDNodeData,
+  MetadataType,
+  OffchainMetadata,
+} from '../src/metadata/index.js'
 
 describe('chunker', () => {
   describe('file creation', () => {
