@@ -51,7 +51,7 @@
     "@autonomys/asynchronous": "^1.7.0",
     "@autonomys/auto-dag-data": "^1.7.0",
     "@autonomys/auto-utils": "^1.7.0",
-    "@keyvhq/sqlite": "^2.2.0",
+    "@keyvhq/sqlite": "^2.2.12",
     "cache-manager": "^7.2.9",
     "express": "^4.22.2",
     "jszip": "^3.10.1",

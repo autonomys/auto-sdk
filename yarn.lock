@@ -384,7 +384,7 @@ __metadata:
     "@autonomys/asynchronous": "npm:^1.7.0"
     "@autonomys/auto-dag-data": "npm:^1.7.0"
     "@autonomys/auto-utils": "npm:^1.7.0"
-    "@keyvhq/sqlite": "npm:^2.2.0"
+    "@keyvhq/sqlite": "npm:^2.2.12"
     "@prerenderer/rollup-plugin": "npm:^0.3.12"
     "@rollup/plugin-commonjs": "npm:^29.0.3"
     "@rollup/plugin-json": "npm:^6.1.0"
@@ -5597,23 +5597,23 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@keyvhq/sql@npm:2.2.0":
-  version: 2.2.0
-  resolution: "@keyvhq/sql@npm:2.2.0"
+"@keyvhq/sql@npm:2.2.12":
+  version: 2.2.12
+  resolution: "@keyvhq/sql@npm:2.2.12"
   dependencies:
-    sql-ts: "npm:7"
-  checksum: 10c0/2881957bcf45ab492cab2779d5ea987440fb50331c43d516a4b7e36ac06e046ab73541ec032e1008f064a86d4f53f7eac43b58ff2361b093229957a6d7ea813b
+    sql-ts: "npm:8"
+  checksum: 10c0/78b85bd2e12199ff6da5393f5397a38b29a0d1aaf6b8b172c2a6c3807b1403834aad7f52f60a87b160c44afc96d094520147e24304a2931986697485940e0bc9
   languageName: node
   linkType: hard
 
-"@keyvhq/sqlite@npm:^2.2.0":
-  version: 2.2.0
-  resolution: "@keyvhq/sqlite@npm:2.2.0"
+"@keyvhq/sqlite@npm:^2.2.12":
+  version: 2.2.12
+  resolution: "@keyvhq/sqlite@npm:2.2.12"
   dependencies:
-    "@keyvhq/sql": "npm:2.2.0"
+    "@keyvhq/sql": "npm:2.2.12"
     "@vscode/sqlite3": "npm:5.1.12-vscode"
     pify: "npm:~5.0.0"
-  checksum: 10c0/69f5ac2bef8e9040fd93a04ac123360619f1232d835f69631689a1241c58a7f83bfd2a97638b7aaa4d4acb4c5d5621c590cca349bcc812614fa7f0f29e5f491c
+  checksum: 10c0/b11cece7160c2fd63e84832210c441096e9a04fc2dc7f2b3d6d3646a0c84a2c419713cf3bffb88ef5e19016b3209baf2a26553cfbb357406439f1a52c634d3d2
   languageName: node
   linkType: hard
 
@@ -24031,13 +24031,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"sql-ts@npm:7":
-  version: 7.1.0
-  resolution: "sql-ts@npm:7.1.0"
+"sql-ts@npm:8":
+  version: 8.0.0
+  resolution: "sql-ts@npm:8.0.0"
   dependencies:
     lodash: "npm:^4.17.21"
     sliced: "npm:~1.0.x"
-  checksum: 10c0/65e773ce36a59fb777fe6206c035d7bbcba25060142d6c1efdd7d1b88ecad2392851f6fe70fb5db602e64a5605fa043102c78e2471d1bec1d281cef6272541b8
+  checksum: 10c0/1f1968ba30bf0ed91f19e7cbe3936bd21489cc266157b8ad2e2d5e177f21978227fd14b77fd26ca9059181ac47fe72b6c742f366df5d326c833d9d97d1a42f93
   languageName: node
   linkType: hard
 
