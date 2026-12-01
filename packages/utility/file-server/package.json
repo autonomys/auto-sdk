@@ -53,7 +53,7 @@
     "@autonomys/auto-utils": "^1.7.0",
     "@keyvhq/sqlite": "^2.2.12",
     "cache-manager": "^7.2.9",
-    "express": "^4.22.2",
+    "express": "^4.22.3",
     "jszip": "^3.10.1",
     "keyv": "^5.6.0",
     "mime-types": "^3.0.2",
