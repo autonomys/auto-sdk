@@ -41,7 +41,7 @@
     "dompurify": "^3.4.17",
     "lucide-react": "^0.577.0",
     "react-json-view": "^1.21.3",
-    "tailwind-merge": "^2.6.1"
+    "tailwind-merge": "^2.6.2"
   },
   "devDependencies": {
     "@autonomys/auto-dag-data": "^1.7.0",
