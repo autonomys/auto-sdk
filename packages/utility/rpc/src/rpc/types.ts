@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import http from 'http'
 import Websocket, { connection } from 'websocket'
-import { z } from 'zod'
 import { PromiseOr } from '../utils/types'
 import { CreateWsServerParams, WsServer, WsServerCallbacks } from '../ws/types'
 import { ApiDefinition, ApiServerNotificationHandlers } from './api'
@@ -13,14 +12,13 @@ export type ClientRPC = {
   close: () => void
 }
 
-export const messageSchema = z.object({
-  jsonrpc: z.string(),
-  method: z.string(),
-  params: z.any(),
-  id: z.number().optional(),
-})
-
-export type Message = z.infer<typeof messageSchema>
+export type Message = {
+  jsonrpc: string
+  method: string
+  params?: any
+  // `| undefined` keeps an explicit undefined id valid for consumers with exactOptionalPropertyTypes
+  id?: number | undefined
+}
 
 export type MessageQuery = Omit<Message, 'id'> & { id?: number }
 
