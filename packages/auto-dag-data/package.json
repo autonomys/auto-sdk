@@ -40,7 +40,7 @@
   },
   "dependencies": {
     "@autonomys/asynchronous": "^1.7.0",
-    "@ipld/dag-pb": "^4.1.7",
+    "@ipld/dag-pb": "^4.2.0",
     "@webbuf/blake3": "^3.8.1",
     "@webbuf/fixedbuf": "^3.8.1",
     "@webbuf/webbuf": "^3.8.1",
