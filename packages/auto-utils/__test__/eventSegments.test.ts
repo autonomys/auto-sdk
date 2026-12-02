@@ -1,5 +1,6 @@
 import { derive } from '@polkadot/api-derive'
 import type { DeriveApi } from '@polkadot/api-derive/types'
+import { TypeRegistry } from '@polkadot/types'
 import type { Hash } from '@polkadot/types/interfaces'
 import { firstValueFrom, of } from 'rxjs'
 import { eventSegmentTxDerives, readBlockEvents } from '../src/eventSegments'
@@ -11,13 +12,40 @@ const option = (value?: string[]) => ({
   unwrapOr: (fallback: string[]) => value ?? fallback,
 })
 
+const registry = new TypeRegistry()
+
+const blockRegistry = (segmentSize?: number) => ({
+  createType: registry.createType.bind(registry),
+  metadata: {
+    pallets: [
+      {
+        name: registry.createType('Text', 'System'),
+        constants:
+          segmentSize === undefined
+            ? []
+            : [
+                {
+                  name: registry.createType('Text', 'EventSegmentSize'),
+                  value: registry.createType(
+                    'Bytes',
+                    registry.createType('u32', segmentSize).toHex(true),
+                  ),
+                },
+              ],
+      },
+    ],
+  },
+})
+
 const mockApi = ({
   segmentSize,
+  liveSegmentSize = segmentSize,
   eventCount = 0,
   segments = {},
   events = [],
 }: {
   segmentSize?: number
+  liveSegmentSize?: number
   eventCount?: number
   segments?: Record<number, string[]>
   events?: string[]
@@ -26,13 +54,16 @@ const mockApi = ({
   const query = {
     system: {
       events: jest.fn(() => of(events)),
-      eventCount: jest.fn(() => of(codec(eventCount))),
+      eventCount: Object.assign(
+        jest.fn(() => of(codec(eventCount))),
+        { creator: { meta: { registry: blockRegistry(segmentSize) } } },
+      ),
       eventSegments: Object.assign(jest.fn(), { multi }),
     },
   }
   const api = {
     consts: {
-      system: segmentSize === undefined ? {} : { eventSegmentSize: codec(segmentSize) },
+      system: liveSegmentSize === undefined ? {} : { eventSegmentSize: codec(liveSegmentSize) },
     },
     queryAt: jest.fn(() => of(query)),
     rpc: { chain: { getBlock: jest.fn(() => of('signedBlock')) } },
@@ -57,6 +88,25 @@ describe('readBlockEvents', () => {
     expect(multi).toHaveBeenCalledWith([0, 1])
   })
 
+  test.each([
+    ['larger', 4],
+    ['smaller', 1],
+  ])('uses the segment size the block ran under when the live one is %s', async (_, live) => {
+    const { api, multi } = mockApi({
+      segmentSize: 2,
+      liveSegmentSize: live,
+      eventCount: 3,
+      segments: { 0: ['e0', 'e1'], 1: ['e2'], 2: ['stale from an earlier block'] },
+    })
+
+    await expect(firstValueFrom(readBlockEvents(api, BLOCK_HASH))).resolves.toEqual([
+      'e0',
+      'e1',
+      'e2',
+    ])
+    expect(multi).toHaveBeenCalledWith([0, 1])
+  })
+
   test('returns no events without reading segments when the block has none', async () => {
     const { api, multi } = mockApi({ segmentSize: 2, eventCount: 0 })
 
@@ -74,6 +124,20 @@ describe('readBlockEvents', () => {
       'consensus event',
     ])
     expect(query.system.eventCount).not.toHaveBeenCalled()
+  })
+
+  test('reads System.Events for a block from before segments were switched on', async () => {
+    const { api, multi } = mockApi({
+      segmentSize: 0,
+      liveSegmentSize: 2,
+      eventCount: 1,
+      events: ['event from before the upgrade'],
+    })
+
+    await expect(firstValueFrom(readBlockEvents(api, BLOCK_HASH))).resolves.toEqual([
+      'event from before the upgrade',
+    ])
+    expect(multi).not.toHaveBeenCalled()
   })
 })
 
