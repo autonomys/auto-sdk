@@ -41,7 +41,7 @@
     "cssnano": "^8.0.10",
     "fs-extra": "^11.4.1",
     "postcss": "^8.5.34",
-    "postcss-import": "^16.1.1",
+    "postcss-import": "^16.2.0",
     "rollup": "^4.62.2",
     "typescript": "^5.9.3"
   },
