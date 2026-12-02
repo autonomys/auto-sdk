@@ -1,6 +1,6 @@
 {
   "name": "@autonomys/auto-dag-data",
-  "packageManager": "yarn@4.17.0",
+  "packageManager": "yarn@4.19.0",
   "version": "1.7.0",
   "license": "MIT",
   "main": "dist/index.js",

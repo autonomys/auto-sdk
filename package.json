@@ -26,7 +26,7 @@
     "changelog": "node scripts/generate-pr-changelog.js",
     "version": "echo 'Skipping changelog in version script'"
   },
-  "packageManager": "yarn@4.17.0",
+  "packageManager": "yarn@4.19.0",
   "engines": {
     "node": "^22.13.0 || >=24"
   },
