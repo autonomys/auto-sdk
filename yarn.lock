@@ -85,7 +85,7 @@ __metadata:
   resolution: "@autonomys/auto-dag-data@workspace:packages/auto-dag-data"
   dependencies:
     "@autonomys/asynchronous": "npm:^1.7.0"
-    "@ipld/dag-pb": "npm:^4.1.7"
+    "@ipld/dag-pb": "npm:^4.2.0"
     "@types/jest": "npm:^29.5.14"
     "@webbuf/blake3": "npm:^3.8.1"
     "@webbuf/fixedbuf": "npm:^3.8.1"
@@ -2280,12 +2280,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@ipld/dag-pb@npm:^4.1.7":
-  version: 4.1.7
-  resolution: "@ipld/dag-pb@npm:4.1.7"
+"@ipld/dag-pb@npm:^4.2.0":
+  version: 4.2.0
+  resolution: "@ipld/dag-pb@npm:4.2.0"
   dependencies:
     multiformats: "npm:^14.0.0"
-  checksum: 10c0/93c68778c05749f021393c2a98f7966700ab921216ca632c7dded7ae8191e98770dafe15623755d4ea04c690d73d3980ef3b2ca08448fb7950353d071bdad133
+  checksum: 10c0/f65427c32b08e35b0b0c4bb54110b145b492722824f4198d3c18c9983170e6b5d16aa33b033e643681e209c08f6773ef2680cafc8f94ee6ef4f2a54ba373b949
   languageName: node
   linkType: hard
 
