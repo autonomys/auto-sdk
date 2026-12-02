@@ -1,7 +1,7 @@
 {
   "name": "@autonomys/auto-files",
   "version": "1.7.0",
-  "packageManager": "yarn@4.17.0",
+  "packageManager": "yarn@4.19.0",
   "repository": {
     "type": "git",
     "url": "https://github.com/autonomys/auto-sdk"

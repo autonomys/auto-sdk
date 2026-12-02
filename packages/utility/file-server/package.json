@@ -1,6 +1,6 @@
 {
   "name": "@autonomys/file-server",
-  "packageManager": "yarn@4.17.0",
+  "packageManager": "yarn@4.19.0",
   "version": "1.7.0",
   "license": "MIT",
   "type": "module",
