@@ -9,12 +9,11 @@ import { createWsServer } from '../ws/server'
 import {
   CreateRpcServerParams,
   MessageResponseQuery,
-  messageSchema,
   RpcHandler,
   RpcResponse,
   RpcServer,
 } from './types'
-import { errorResponse, RpcError, wrapResponse } from './utils'
+import { errorResponse, isMessage, RpcError, wrapResponse } from './utils'
 
 const isWsServer = (server: unknown): server is WsServer => {
   return typeof server === 'object' && server !== null && 'broadcastMessage' in server
@@ -52,12 +51,11 @@ export const createRpcServer = (params: CreateRpcServerParams = {}): RpcServer =
     send: (msg: string) => void
     connection?: connection
   }) => {
-    // Parse the message to ensure it matches the base schema
-    const parsedMessage = messageSchema.safeParse(object)
-    if (!parsedMessage.success) {
+    if (!isMessage(object)) {
       send(JSON.stringify({ error: 'JSON message does not match RPC base schema' }))
       return
     }
+    const { method, params, id: messageId } = object
 
     const sendResponse = (message: MessageResponseQuery, id: number | undefined) => {
       let serialized: string
@@ -76,9 +74,7 @@ export const createRpcServer = (params: CreateRpcServerParams = {}): RpcServer =
     }
 
     // Find the handler for the message
-    const handler = handlers.find(
-      (handler) => parsedMessage.data.method === handler.method,
-    )?.handler
+    const handler = handlers.find((handler) => method === handler.method)?.handler
     if (!handler) {
       send(
         JSON.stringify(
@@ -87,7 +83,7 @@ export const createRpcServer = (params: CreateRpcServerParams = {}): RpcServer =
               error: { code: 404, message: 'Method not found' },
               jsonrpc: '2.0',
             },
-            parsedMessage.data.id,
+            messageId,
           ),
         ),
       )
@@ -105,15 +101,15 @@ export const createRpcServer = (params: CreateRpcServerParams = {}): RpcServer =
     // Handle the message and send the response if it exists
     const response = await safeExecute(
       async () =>
-        await handler(parsedMessage.data.params, {
+        await handler(params, {
           send,
           connection,
-          messageId: parsedMessage.data.id,
+          messageId,
         }),
     ).catch(catchError)
 
-    if (parsedMessage.data.id && response) {
-      sendResponse(response, parsedMessage.data.id)
+    if (messageId && response) {
+      sendResponse(response, messageId)
     } else if (response) {
       sendResponse(response, undefined)
     }

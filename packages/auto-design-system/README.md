@@ -33,20 +33,6 @@ function MyComponent() {
 }
 ```
 
-## Storybook
-
-The design system includes Storybook for component documentation and interactive previews.
-
-```bash
-# Run Storybook development server
-yarn storybook
-
-# Build Storybook for static deployment
-yarn build-storybook
-```
-
-Visit [http://localhost:6006](http://localhost:6006) when running the development server to view the component library.
-
 ## Tailwind CSS Integration
 
 This design system is built with Tailwind CSS and extends the design tokens from `@autonomys/design-tokens`. If you're using Tailwind CSS in your project, you can extend your configuration to use the same design tokens:
@@ -90,7 +76,4 @@ yarn build
 
 # Watch mode for development
 yarn dev
-
-# Run Storybook
-yarn storybook
 ```

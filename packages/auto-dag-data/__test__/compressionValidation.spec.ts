@@ -12,7 +12,7 @@ import {
   isZlibCompressed,
   NODE_METADATA_SIZE,
   processFileToIPLDFormat,
-} from '../src'
+} from '../src/index.js'
 
 const collect = async (it: AsyncIterable<Buffer>): Promise<Buffer> => {
   let out = Buffer.alloc(0)

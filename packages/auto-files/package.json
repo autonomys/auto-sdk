@@ -8,12 +8,12 @@
   },
   "scripts": {
     "build": "tsc",
-    "test": "jest"
+    "test": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js"
   },
   "devDependencies": {
     "@types/jest": "^29.5.14",
     "jest": "^29.7.0",
-    "ts-jest": "^29.4.11",
+    "ts-jest": "^29.4.15",
     "typescript": "^5.9.3"
   },
   "main": "./dist/index.js",
@@ -29,6 +29,7 @@
     }
   },
   "dependencies": {
+    "@autonomys/auto-dag-data": "^1.7.0",
     "@autonomys/auto-drive": "^1.7.0"
   }
 }

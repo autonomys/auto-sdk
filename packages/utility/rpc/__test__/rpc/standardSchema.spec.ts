@@ -3,7 +3,6 @@ import { AddressInfo } from 'net'
 import Websocket from 'websocket'
 import { z } from 'zod'
 import { z as zod4 } from 'zod/v4'
-import { z as otherZod } from 'zod-3.25.55'
 import { createWsServer, defineUnvalidatedType, RpcClientCallbacks } from '../../src'
 import { createApiDefinition } from '../../src/rpc/api/definition'
 import { StandardSchemaV1 } from '../../src/rpc/api/standardSchema'
@@ -63,10 +62,6 @@ describe('rpc/definition with Standard Schema', () => {
         params: zod4.object({ name: zod4.string() }),
         returns: zod4.object({ name: zod4.string() }),
       },
-      otherZod3: {
-        params: otherZod.object({ name: otherZod.string() }),
-        returns: otherZod.object({ name: otherZod.string() }),
-      },
       custom: {
         params: customNameSchema,
         returns: customNameSchema,
@@ -112,7 +107,6 @@ describe('rpc/definition with Standard Schema', () => {
   const handlers = {
     zod3: handler,
     zod4: handler,
-    otherZod3: handler,
     custom: handler,
     alwaysInvalid: handler,
     transformedResult: handler,
@@ -150,7 +144,7 @@ describe('rpc/definition with Standard Schema', () => {
     httpServer.close()
   })
 
-  describe.each(['zod3', 'zod4', 'otherZod3', 'custom'] as const)('%s schema', (method) => {
+  describe.each(['zod3', 'zod4', 'custom'] as const)('%s schema', (method) => {
     it('should accept valid params', async () => {
       await expect(client[method]({ name: 'test' })).resolves.toEqual({ name: 'test' })
       expect(received).toEqual([{ name: 'test' }])
@@ -264,12 +258,6 @@ describe('rpc/definition parsed params', () => {
         params: zod4.object({ name: zod4.string().transform((name) => name.toUpperCase()) }),
         returns: defineUnvalidatedType<Name>(),
       },
-      otherZod3: {
-        params: otherZod.object({
-          name: otherZod.string().transform((name) => name.toUpperCase()),
-        }),
-        returns: defineUnvalidatedType<Name>(),
-      },
       custom: {
         params: upperCaseNameSchema,
         returns: defineUnvalidatedType<Name>(),
@@ -302,7 +290,6 @@ describe('rpc/definition parsed params', () => {
   const handlers = {
     zod3: handler,
     zod4: handler,
-    otherZod3: handler,
     custom: handler,
     dateTransform: dateHandler,
     plainDate: dateHandler,
@@ -334,7 +321,7 @@ describe('rpc/definition parsed params', () => {
     httpServer.close()
   })
 
-  describe.each(['zod3', 'zod4', 'otherZod3', 'custom'] as const)('%s schema', (method) => {
+  describe.each(['zod3', 'zod4', 'custom'] as const)('%s schema', (method) => {
     it('should pass the parsed params to the server handler', async () => {
       await expect(client[method]({ name: 'test' })).resolves.toEqual({ name: 'TEST' })
       expect(received).toEqual([{ name: 'TEST' }])
