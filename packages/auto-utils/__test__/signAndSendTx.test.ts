@@ -151,6 +151,24 @@ describe('signAndSendTx', () => {
     ).not.toThrow()
   })
 
+  test('resolves with success true when ExtrinsicSuccess is emitted', async () => {
+    const mock = createMockTx()
+
+    const promise = signAndSendTx(sender, mock.tx, {}, [])
+    mock.fire(IN_BLOCK_OK())
+
+    await expect(promise).resolves.toMatchObject({ success: true })
+  })
+
+  test('resolves with success false when no events were loaded for the extrinsic', async () => {
+    const mock = createMockTx()
+
+    const promise = signAndSendTx(sender, mock.tx, {}, [])
+    mock.fire(mockResult({ status: { isInBlock: true, asInBlock: { toHex: () => '0xblock' } } }))
+
+    await expect(promise).resolves.toMatchObject({ success: false, blockHash: '0xblock' })
+  })
+
   test('transaction failure (isDropped) rejects and unsubs', async () => {
     const mock = createMockTx()
     const unsub = jest.fn()

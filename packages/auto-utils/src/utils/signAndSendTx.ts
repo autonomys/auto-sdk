@@ -31,6 +31,10 @@ import { validateEvents } from './validateEvents.js'
  * @param log - Whether to log transaction progress to console. Defaults to false.
  * @param mapErrorCodeToEnum - Optional function to map error codes to custom error enums for better error handling.
  * @returns Promise resolving to transaction results including success status, hashes, events, and receipt.
+ * `success` is true only when `system.ExtrinsicSuccess` was emitted for the extrinsic. A result that
+ * resolves with `success: false` means the outcome could not be verified because no events were
+ * loaded for the extrinsic, for example on a domain chain reached through an `ApiPromise` that was
+ * not created with `activate`, `activateDomain` or `createConnection`.
  *
  * @example
  * import { signAndSendTx, activate, setupWallet } from '@autonomys/auto-utils'
