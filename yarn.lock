@@ -182,7 +182,7 @@ __metadata:
     rollup-plugin-jscc: "npm:^2.0.0"
     stream: "npm:^0.0.3"
     ts-jest: "npm:^29.4.15"
-    tslib: "npm:^2.8.1"
+    tslib: "npm:^2.9.1"
     typescript: "npm:^5.9.3"
     zod: "npm:^3.25.76"
   languageName: unknown
@@ -277,7 +277,7 @@ __metadata:
     rollup: "npm:^4.68.9"
     rollup-plugin-peer-deps-external: "npm:^2.2.4"
     tailwind-merge: "npm:^2.6.2"
-    tslib: "npm:^2.8.1"
+    tslib: "npm:^2.9.1"
     typescript: "npm:^5.9.3"
   peerDependencies:
     "@autonomys/auto-wallet": ">=1.6.6"
@@ -376,7 +376,7 @@ __metadata:
     process: "npm:^0.11.10"
     rollup-plugin-jscc: "npm:^2.0.0"
     stream: "npm:^0.0.3"
-    tslib: "npm:^2.8.1"
+    tslib: "npm:^2.9.1"
     typescript: "npm:^5.9.3"
     uuid: "npm:^11.1.1"
     zod: "npm:^3.25.76"
@@ -16850,6 +16850,13 @@ __metadata:
   version: 2.8.1
   resolution: "tslib@npm:2.8.1"
   checksum: 10c0/9c4759110a19c53f992d9aae23aac5ced636e99887b51b9e61def52611732872ff7668757d4e4c61f19691e36f4da981cd9485e869b4a7408d689f6bf1f14e62
+  languageName: node
+  linkType: hard
+
+"tslib@npm:^2.9.1":
+  version: 2.9.1
+  resolution: "tslib@npm:2.9.1"
+  checksum: 10c0/8ff46e7a4d19fa62c23483c89cf5ccc3906e742ef6e6d60bd3826b686143b300b4f6f04161cc1cf31a6b11fe70e1058ae4d4e4a108b5c68326d469684736a83c
   languageName: node
   linkType: hard
 
