@@ -31,13 +31,13 @@
   "dependencies": {
     "@autonomys/auto-utils": "^1.7.0",
     "@talismn/connect-wallets": "^1.2.8",
-    "zustand": "^5.0.14"
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@polkadot/extension-inject": "^0.63.1",
     "@types/jest": "^29.5.14",
     "jest": "^29.7.0",
-    "ts-jest": "^29.4.11",
+    "ts-jest": "^29.4.15",
     "typescript": "^5.9.3"
   }
 }
