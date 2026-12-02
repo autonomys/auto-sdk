@@ -31,7 +31,7 @@
   "dependencies": {
     "@autonomys/auto-utils": "^1.7.0",
     "@talismn/connect-wallets": "^1.2.8",
-    "zustand": "^5.0.14"
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@polkadot/extension-inject": "^0.63.1",

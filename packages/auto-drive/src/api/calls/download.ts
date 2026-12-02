@@ -82,7 +82,7 @@ export const dismissAsyncDownload = async (
   }
 }
 export const publicDownloadUrl = (api: AutoDriveApiHandler, cid: string): string => {
-  return `${api.downloadBaseUrl}/objects/${cid}/public`
+  return `${api.baseUrl}/objects/${cid}/public`
 }
 
 export const downloadStatus = async (

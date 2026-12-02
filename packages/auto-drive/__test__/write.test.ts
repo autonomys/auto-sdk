@@ -1,4 +1,8 @@
+import { NetworkId } from '@autonomys/auto-utils/constants'
+import { publicDownloadUrl } from '../src/api/calls/download'
 import { restoreObject, shareObject, unpublishObject } from '../src/api/calls/write'
+import { createAutoDriveApi } from '../src/api/connection'
+import { apiEndpoints, downloadServiceEndpoints } from '../src/api/networks'
 import { AutoDriveApiHandler } from '../src/api/types'
 import { createApiInterface } from '../src/api/wrappers'
 
@@ -84,6 +88,80 @@ describe('shareObject', () => {
       `/objects/${CID}/share`,
       expect.objectContaining({ method: 'POST' }),
       JSON.stringify({ publicId: 'user-public-id-123' }),
+    )
+  })
+})
+
+describe('publicDownloadUrl and publishObject', () => {
+  const PUBLISHED_ID = 'published-object-id-123'
+
+  afterEach(() => {
+    jest.restoreAllMocks()
+  })
+
+  it('builds publicDownloadUrl from api.baseUrl instead of api.downloadBaseUrl', () => {
+    const { api } = createMockApi(noContent)
+
+    expect(publicDownloadUrl(api, PUBLISHED_ID)).toBe(
+      `https://example.invalid/api/objects/${PUBLISHED_ID}/public`,
+    )
+  })
+
+  it('returns the main API public URL when configured with NetworkId.MAINNET', async () => {
+    const fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ result: PUBLISHED_ID }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+
+    const api = createAutoDriveApi({
+      apiKey: 'test-api-key',
+      network: NetworkId.MAINNET,
+    })
+
+    const url = await api.publishObject(CID)
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    expect(fetchSpy).toHaveBeenCalledWith(
+      `${apiEndpoints[NetworkId.MAINNET]}/objects/${CID}/publish`,
+      expect.objectContaining({ method: 'POST' }),
+    )
+    expect(url).toBe(`${apiEndpoints[NetworkId.MAINNET]}/objects/${PUBLISHED_ID}/public`)
+    expect(url).not.toContain(downloadServiceEndpoints[NetworkId.MAINNET])
+  })
+
+  it('returns the apiUrl public URL when explicit apiUrl and downloadServiceUrl differ', async () => {
+    const apiUrl = 'https://api.example.invalid/api'
+    const downloadServiceUrl = 'https://downloads.example.invalid/api'
+    const fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ result: PUBLISHED_ID }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+
+    const api = createAutoDriveApi({
+      apiKey: 'test-api-key',
+      apiUrl,
+      downloadServiceUrl,
+    })
+
+    const url = await api.publishObject(CID)
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    expect(fetchSpy).toHaveBeenCalledWith(
+      `${apiUrl}/objects/${CID}/publish`,
+      expect.objectContaining({ method: 'POST' }),
+    )
+    expect(url).toBe(`${apiUrl}/objects/${PUBLISHED_ID}/public`)
+  })
+
+  it('throws with the server message when publishObject fails', async () => {
+    const { api } = createMockApi(forbidden)
+
+    await expect(createApiInterface(api).publishObject(CID)).rejects.toThrow(
+      'Failed to publish object: User does not have access to this object',
     )
   })
 })
