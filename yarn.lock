@@ -243,7 +243,7 @@ __metadata:
     "@polkadot/api-derive": "npm:^16.5.6"
     "@polkadot/extension-dapp": "npm:^0.63.1"
     "@polkadot/extension-inject": "npm:^0.63.1"
-    "@polkadot/types": "npm:^16.5.6"
+    "@polkadot/types": "npm:^17.0.2"
     "@polkadot/types-codec": "npm:^16.5.6"
     "@types/jest": "npm:^29.5.14"
     eslint: "npm:^10.16.0"
@@ -3926,6 +3926,18 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@polkadot/types-augment@npm:17.0.2":
+  version: 17.0.2
+  resolution: "@polkadot/types-augment@npm:17.0.2"
+  dependencies:
+    "@polkadot/types": "npm:17.0.2"
+    "@polkadot/types-codec": "npm:17.0.2"
+    "@polkadot/util": "npm:^14.0.3"
+    tslib: "npm:^2.8.1"
+  checksum: 10c0/583e6a165e22f7bc8b4dfa749522cf16a3eff8c84e0a7e737474243bb25e38e48cbf879e9ec865dd1bd9391e4f84d828a4dddc64ba7039e48abcbd2b401ea198
+  languageName: node
+  linkType: hard
+
 "@polkadot/types-codec@npm:16.5.6, @polkadot/types-codec@npm:^16.5.6":
   version: 16.5.6
   resolution: "@polkadot/types-codec@npm:16.5.6"
@@ -3937,6 +3949,17 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@polkadot/types-codec@npm:17.0.2":
+  version: 17.0.2
+  resolution: "@polkadot/types-codec@npm:17.0.2"
+  dependencies:
+    "@polkadot/util": "npm:^14.0.3"
+    "@polkadot/x-bigint": "npm:^14.0.3"
+    tslib: "npm:^2.8.1"
+  checksum: 10c0/ae586b4999d4dfdb486cf7699ea73352ea094f1a1dc121635ce4e42b17381b837da29195bdb4eb4cc9e3fb188eadc60edcb8f7b18e26d12441addf58ac12a075
+  languageName: node
+  linkType: hard
+
 "@polkadot/types-create@npm:16.5.6":
   version: 16.5.6
   resolution: "@polkadot/types-create@npm:16.5.6"
@@ -3945,6 +3968,17 @@ __metadata:
     "@polkadot/util": "npm:^14.0.3"
     tslib: "npm:^2.8.1"
   checksum: 10c0/cc115c15a5e05934103dc3dae92ea73cf29a8178b142d17ce5c0cb97e2808b56109ac079fdb97d4ce5cc63e565350d758c7f29cf5aef149198af5ba484e87fc5
+  languageName: node
+  linkType: hard
+
+"@polkadot/types-create@npm:17.0.2":
+  version: 17.0.2
+  resolution: "@polkadot/types-create@npm:17.0.2"
+  dependencies:
+    "@polkadot/types-codec": "npm:17.0.2"
+    "@polkadot/util": "npm:^14.0.3"
+    tslib: "npm:^2.8.1"
+  checksum: 10c0/b84f6f54a6b4c816dae248504803c384f25972a584760d27d9ede8fec89f5d3fb6c51f4275ce26b99e22654f2021882dda70d264ec21ff1863e5fd17337702b7
   languageName: node
   linkType: hard
 
@@ -3985,6 +4019,22 @@ __metadata:
     rxjs: "npm:^7.8.1"
     tslib: "npm:^2.8.1"
   checksum: 10c0/917bf03b0755b483f85cb1e662ae041f2b187f1f8559ea552064212fe29ae95cde55d037c6aa4bf5bdb17562ccb1e36b788c8571f2174be3996627820e59ef0e
+  languageName: node
+  linkType: hard
+
+"@polkadot/types@npm:17.0.2, @polkadot/types@npm:^17.0.2":
+  version: 17.0.2
+  resolution: "@polkadot/types@npm:17.0.2"
+  dependencies:
+    "@polkadot/keyring": "npm:^14.0.3"
+    "@polkadot/types-augment": "npm:17.0.2"
+    "@polkadot/types-codec": "npm:17.0.2"
+    "@polkadot/types-create": "npm:17.0.2"
+    "@polkadot/util": "npm:^14.0.3"
+    "@polkadot/util-crypto": "npm:^14.0.3"
+    rxjs: "npm:^7.8.1"
+    tslib: "npm:^2.8.1"
+  checksum: 10c0/60b0c58256c9eb388c2e320a5d629804230429a8ae4f10f4a1eae81fefd72c6f5ea088b0e205ba7753d79641a0f7a63a631852cedbef1ce08fc005398eb69b49
   languageName: node
   linkType: hard
 
