@@ -60,12 +60,15 @@ export const constructFromFileSystemEntries = (entries: string[]): FolderTree =>
           }
           currentFolder.children.push(fileNode)
         } else {
-          // Create a new folder node
+          // Create a new folder node. The id is the folder's full path, so two folders
+          // with the same name (and parent name) never share an id: Auto Drive finds
+          // each subfolder upload by this id when it builds the folder metadata.
+          // The top-level folder keeps its leading slash ('/repo').
           const folderNode: FolderTreeFolder = {
             name: part,
             type: 'folder',
             children: [],
-            id: `${currentFolder.id.split('/').slice(1).join('/')}/${part}`,
+            id: index === 0 ? `/${part}` : pathParts.slice(0, index + 1).join('/'),
           }
           currentFolder.children.push(folderNode)
           existingFolder = folderNode
