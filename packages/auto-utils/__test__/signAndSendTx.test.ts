@@ -169,6 +169,30 @@ describe('signAndSendTx', () => {
     await expect(promise).resolves.toMatchObject({ success: false, blockHash: '0xblock' })
   })
 
+  test.each([
+    ['no expected events', []],
+    ['the default expected events', undefined],
+  ])(
+    'rejects with the load error when the events could not be loaded, with %s',
+    async (_, eventsExpected) => {
+      const mock = createMockTx()
+      const unsub = jest.fn()
+
+      const promise = signAndSendTx(sender, mock.tx, {}, eventsExpected)
+      mock.resolveOuter(unsub)
+      await flush()
+      mock.fire({
+        ...mockResult({ status: { isInBlock: true, asInBlock: { toHex: () => '0xblock' } } }),
+        internalError: new Error('state_queryStorageAt failed'),
+      })
+
+      await expect(promise).rejects.toThrow(
+        'Could not load events for block #0xblock to verify the extrinsic: state_queryStorageAt failed',
+      )
+      expect(unsub).toHaveBeenCalledTimes(1)
+    },
+  )
+
   test('transaction failure (isDropped) rejects and unsubs', async () => {
     const mock = createMockTx()
     const unsub = jest.fn()

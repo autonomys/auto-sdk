@@ -89,6 +89,7 @@ import { validateEvents } from './validateEvents.js'
  *
  * @throws {Error} When the transaction fails, times out, or expected events are not found.
  * @throws {Error} When the transaction is retracted, dropped, usurped, or invalid.
+ * @throws {Error} When the events of the block that includes the transaction could not be loaded.
  * @throws {Error} When custom error mapping indicates a specific error condition.
  */
 export const signAndSendTx = async <TError>(
@@ -144,6 +145,16 @@ export const signAndSendTx = async <TError>(
           try {
             txHashHex = result.txHash.toHex()
             blockHash = status.isInBlock ? status.asInBlock.toHex() : status.asFinalized.toHex()
+
+            if (result.internalError) {
+              safeReject(
+                new Error(
+                  `Could not load events for block #${blockHash} to verify the extrinsic: ${result.internalError.message}`,
+                ),
+              )
+              return
+            }
+
             if (log) console.log('Successful tx', txHashHex, 'in block', blockHash)
 
             success = detectTxSuccess(events)
