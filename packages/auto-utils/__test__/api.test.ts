@@ -1,6 +1,8 @@
 import { ApiPromise, WsProvider } from '@polkadot/api'
-import { activate } from '../src/api'
+import { derive } from '@polkadot/api-derive'
+import { activate, createConnection } from '../src/api'
 import { NetworkId } from '../src/constants/network'
+import { eventSegmentTxDerives } from '../src/eventSegments'
 import { getNetworkRpcUrls } from '../src/network'
 
 jest.mock('@polkadot/api', () => ({
@@ -52,5 +54,36 @@ describe('activate', () => {
 
     expect(mockedWsProvider).toHaveBeenCalledWith(getNetworkRpcUrls())
     expect(mockedCreate.mock.calls[0][0]).not.toHaveProperty('networkId')
+  })
+})
+
+describe('createConnection', () => {
+  const ENDPOINT = 'ws://127.0.0.1:9944'
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    mockedCreate.mockResolvedValue({ isReady: Promise.resolve() })
+  })
+
+  test('installs the event segment tx.events derive and keeps the other tx derives', async () => {
+    await createConnection(ENDPOINT)
+
+    const { derives } = mockedCreate.mock.calls[0][0]
+    expect(derives.tx.events).toBe(eventSegmentTxDerives.events)
+    expect(derives.tx.signingInfo).toBe(derive.tx.signingInfo)
+  })
+
+  test('keeps derives passed in the options', async () => {
+    const customEvents = jest.fn()
+    const customSection = { custom: jest.fn() }
+
+    await createConnection(ENDPOINT, {
+      derives: { tx: { events: customEvents }, mySection: customSection },
+    })
+
+    const { derives } = mockedCreate.mock.calls[0][0]
+    expect(derives.tx.events).toBe(customEvents)
+    expect(derives.tx.signingInfo).toBe(derive.tx.signingInfo)
+    expect(derives.mySection).toBe(customSection)
   })
 })

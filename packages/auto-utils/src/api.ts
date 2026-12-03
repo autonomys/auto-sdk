@@ -1,4 +1,5 @@
 import { ApiPromise, WsProvider } from '@polkadot/api'
+import { eventSegmentTxDerives } from './eventSegments.js'
 import { getNetworkDomainRpcUrls, getNetworkRpcUrls } from './network.js'
 import {
   ActivateParams,
@@ -14,6 +15,8 @@ import {
  * This function establishes a WebSocket connection to the Autonomys Network or domain
  * and returns a fully initialized ApiPromise instance. It automatically includes
  * the necessary chain types and waits for the API to be ready before returning.
+ * It also lets transaction results from domain chains carry their events, which those
+ * chains store where the default Polkadot.js API does not look.
  *
  * @param endpoint - The WebSocket endpoint URL(s) to connect to. Can be a single URL or array of URLs.
  * @param options - Optional configuration for the API instance.
@@ -56,6 +59,10 @@ export const createConnection = async (
   // Create the API instance
   const api = await ApiPromise.create({
     ...options,
+    derives: {
+      ...options?.derives,
+      tx: { ...eventSegmentTxDerives, ...options?.derives?.tx },
+    },
     types: { ...CHAIN_TYPES, ...options?.types },
     noInitWarn: options?.noInitWarn ?? true,
     provider,
