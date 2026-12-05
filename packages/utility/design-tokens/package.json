@@ -42,7 +42,7 @@
     "fs-extra": "^11.4.1",
     "postcss": "^8.5.34",
     "postcss-import": "^16.2.0",
-    "rollup": "^4.68.9",
+    "rollup": "^4.69.3",
     "typescript": "^5.9.3"
   },
   "gitHead": "ef4c21d683cad697f7015e52becd399a8ca2ed84"
