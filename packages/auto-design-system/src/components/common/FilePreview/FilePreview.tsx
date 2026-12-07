@@ -1,7 +1,6 @@
 import { OffchainMetadata } from '@autonomys/auto-dag-data'
 import { NetworkId } from '@autonomys/auto-utils/constants'
 import React, { useMemo, useState } from 'react'
-import { sanitizeHTML } from '../../../utils/sanitizeHTML'
 import { Arguments } from './Arguments'
 import { AudioPlayer } from './AudioPlayer'
 import { DecryptionErrorDisplay } from './DecryptionErrorDisplay'
@@ -49,9 +48,6 @@ export const FilePreview = ({
   handleDecrypt,
 }: FilePreviewProps) => {
   const [isModalOpen, setModalOpen] = useState(false)
-  const sanitizedTextContent = useMemo(() => {
-    return textContent ? sanitizeHTML(textContent) : null
-  }, [textContent])
 
   const fileData = useMemo(() => {
     // For non-encrypted files that can be displayed directly, use gateway URL even without file blob
@@ -216,7 +212,7 @@ export const FilePreview = ({
       )
     }
     if (
-      sanitizedTextContent &&
+      textContent &&
       (mimeType.startsWith('text/') ||
         [
           'js',
@@ -239,7 +235,7 @@ export const FilePreview = ({
     ) {
       return (
         <>
-          <TextViewer content={sanitizedTextContent} extension={extension} />
+          <TextViewer content={textContent} extension={extension} />
           <DirectGatewayLink
             gatewayUrl={gatewayUrl}
             isEncrypted={!!metadata.uploadOptions?.encryption}
@@ -289,7 +285,7 @@ export const FilePreview = ({
     file,
     isFilePreview,
     fileData,
-    sanitizedTextContent,
+    textContent,
     gatewayUrl,
     isDecrypted,
   ])
