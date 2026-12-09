@@ -67,6 +67,13 @@ export const uploadFileFromFilepath = (
  *
  * If a password is provided, the files will be zipped before uploading.
  *
+ * The root of the uploaded tree is the folder's own name (`site` for
+ * `/home/alice/projects/site`), for absolute and relative paths alike, so the
+ * local directories above it are not uploaded. Symbolic links inside the
+ * folder are skipped, not followed: a link can point anywhere on the disk, and
+ * Auto Drive has no way to store the link itself. A link passed as
+ * `folderPath` is followed, since the caller chose it.
+ *
  * @param {AutoDriveApi} api - The API instance used to send requests.
  * @param {string} folderPath - The path of the folder to be uploaded.
  * @param {Object} options - Optional parameters for the upload.
@@ -88,12 +95,17 @@ export const uploadFolderFromFolderPath = async (
   assertValidCustomerReference(customerReference)
 
   const files = await getFiles(folderPath)
-  const fileTree = constructFromFileSystemEntries(files.map(toPosixPath))
+  // Entries are relative to the folder's parent, so the root of the tree is the
+  // folder's own name and no local directory above it goes into the upload.
+  const folder = toPosixPath(path.resolve(folderPath))
+  const parent = path.posix.dirname(folder)
+  const entries = files.map((file) => path.posix.relative(parent, toPosixPath(path.resolve(file))))
+  const fileTree = constructFromFileSystemEntries(entries)
 
   if (password) {
-    const filesMap = Object.fromEntries(files.map((file) => [toPosixPath(file), file]))
+    const filesMap = Object.fromEntries(files.map((file, index) => [entries[index], file]))
     const zipBlob = await constructZipFromTreeAndFileSystemPaths(fileTree, filesMap)
-    const name = path.posix.basename(toPosixPath(folderPath))
+    const name = path.posix.basename(folder)
     return api.uploadFile(
       {
         read: () => fileToIterable(zipBlob),
@@ -116,15 +128,14 @@ export const uploadFolderFromFolderPath = async (
     customerReference,
   })
 
-  const genericFiles: GenericFileWithinFolder[] = files.map((file) => {
-    const normalized = toPosixPath(file)
-    const name = path.posix.basename(normalized)
+  const genericFiles: GenericFileWithinFolder[] = files.map((file, index) => {
+    const name = path.posix.basename(entries[index])
     return {
       read: () => fs.createReadStream(file),
       name,
       mimeType: lookupMimeType(name),
       size: fs.statSync(file).size,
-      path: normalized,
+      path: entries[index],
     }
   })
 

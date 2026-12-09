@@ -4,17 +4,32 @@ import JSZip from 'jszip'
 import path from 'path'
 import { FolderTree, FolderTreeFolder } from '../api/models/folderTree'
 
+/**
+ * Lists the files under a folder, or returns the path itself if it is a file.
+ *
+ * The path the caller passes is followed if it is a link, but symbolic links
+ * inside the folder are skipped (`lstat`, not `stat`): following them would
+ * read files from outside the folder, and a link loop would fail with `ELOOP`.
+ */
 export const getFiles = async (folderPath: string): Promise<string[]> => {
   const stat = await fs.stat(folderPath)
 
-  if (stat.isDirectory()) {
-    const files = await fs.readdir(folderPath)
-    const promises = files.map((file) => getFiles(path.join(folderPath, file)))
-    const allFiles = await Promise.all(promises)
-    return allFiles.flat()
-  } else {
-    return [folderPath]
-  }
+  return stat.isDirectory() ? getFilesWithin(folderPath) : [folderPath]
+}
+
+const getFilesWithin = async (folderPath: string): Promise<string[]> => {
+  const files = await fs.readdir(folderPath)
+  const promises = files.map(async (file) => {
+    const filePath = path.join(folderPath, file)
+    const stat = await fs.lstat(filePath)
+
+    if (stat.isSymbolicLink()) {
+      return []
+    }
+    return stat.isDirectory() ? getFilesWithin(filePath) : [filePath]
+  })
+  const allFiles = await Promise.all(promises)
+  return allFiles.flat()
 }
 
 export const createWriteStreamAdapter = (
