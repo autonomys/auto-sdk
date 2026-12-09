@@ -203,6 +203,12 @@ describe('publicDownloadUrl', () => {
       'https://example.invalid/api/objects/x%2Fban%3Fa%23b/public',
     )
   })
+
+  it.each(['', '.', '..'])('throws for %j', (id) => {
+    const { api } = createMockApi()
+
+    expect(() => publicDownloadUrl(api, id)).toThrow(`Invalid id: ${JSON.stringify(id)}`)
+  })
 })
 
 describe('createApiInterface', () => {
@@ -226,10 +232,12 @@ describe('createApiInterface', () => {
   })
 })
 
-// Ids that the server issues are not checked, only encoded, so a value with
-// path characters stays inside its own segment.
+// Ids that the server issues are not checked against a format, only encoded,
+// so a value with path characters stays inside its own segment. Dot segments
+// and an empty id are rejected: encoding leaves them as they are.
 const ID = 'x/ban?a#b'
 const ENCODED_ID = 'x%2Fban%3Fa%23b'
+const invalidIds = ['', '.', '..']
 
 const idCalls: Array<{
   name: string
@@ -295,5 +303,13 @@ describe.each(idCalls)('$name', ({ call, path, sender }) => {
 
     expect(sender(mock)).toHaveBeenCalledTimes(1)
     expect(sender(mock).mock.calls[0][0]).toBe(path)
+  })
+
+  it.each(invalidIds)('throws for %j and sends no request', async (id) => {
+    const mock = createMockApi()
+
+    await expect(call(mock.api, id)).rejects.toThrow(`Invalid id: ${JSON.stringify(id)}`)
+    expect(mock.sendAPIRequest).not.toHaveBeenCalled()
+    expect(mock.sendDownloadRequest).not.toHaveBeenCalled()
   })
 })

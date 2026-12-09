@@ -10,6 +10,7 @@ import {
 } from '../models/uploads'
 import { AutoDriveApiHandler } from '../types'
 import { toApiError } from './errors'
+import { idPathSegment } from './path'
 
 // Sends the caller's reference for the customer an upload is for, which Auto Drive records
 // for the account's usage reports. Files in a folder upload take the folder's, so they are
@@ -134,7 +135,7 @@ export const createFileUploadWithinFolderUpload = async (
   }>,
 ): Promise<FileUpload> => {
   const response = await api.sendAPIRequest(
-    `/uploads/folder/${encodeURIComponent(uploadId)}/file`,
+    `/uploads/folder/${idPathSegment(uploadId)}/file`,
     {
       method: 'POST',
       headers: createUploadHeaders(),
@@ -178,7 +179,7 @@ export const uploadFileChunk = async (
   formData.append('index', index.toString())
 
   const response = await api.sendAPIRequest(
-    `/uploads/file/${encodeURIComponent(uploadId)}/chunk`,
+    `/uploads/file/${idPathSegment(uploadId)}/chunk`,
     {
       method: 'POST',
     },
@@ -208,7 +209,7 @@ export const completeUpload = async (
   api: AutoDriveApiHandler,
   { uploadId }: ArgsWithoutPagination<{ uploadId: string }>,
 ): Promise<CompleteUploadResponse> => {
-  const response = await api.sendAPIRequest(`/uploads/${encodeURIComponent(uploadId)}/complete`, {
+  const response = await api.sendAPIRequest(`/uploads/${idPathSegment(uploadId)}/complete`, {
     method: 'POST',
   })
 

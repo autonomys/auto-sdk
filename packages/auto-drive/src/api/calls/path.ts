@@ -26,3 +26,24 @@ export const cidPathSegment = (cid: string): string => {
 
   return encodeURIComponent(cid)
 }
+
+/**
+ * Returns an id that the server issued ready to put in a URL path.
+ *
+ * Upload, download and payment intent ids, and the id of a public link, are
+ * UUIDs or hex strings, so they are not checked against a format: they are
+ * encoded, so `/`, `?` and `#` stay inside their own segment. Only `.`, `..`
+ * and an empty id are rejected, because `encodeURIComponent` leaves them as
+ * they are and `fetch` would read them as a move to another route.
+ *
+ * @param {string} id - The id to put in the path.
+ * @returns {string} - The id encoded with `encodeURIComponent`.
+ * @throws {Error} - Throws if the id is empty, `.` or `..`.
+ */
+export const idPathSegment = (id: string): string => {
+  if (typeof id !== 'string' || id === '' || id === '.' || id === '..') {
+    throw new Error(`Invalid id: ${JSON.stringify(id)}`)
+  }
+
+  return encodeURIComponent(id)
+}

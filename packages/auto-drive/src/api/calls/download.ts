@@ -2,7 +2,7 @@ import { ArgsWithoutPagination } from '../../utils/types'
 import { AsyncDownload, DownloadStatus } from '../models/asyncDownloads'
 import { AutoDriveApiHandler } from '../types'
 import { toApiError } from './errors'
-import { cidPathSegment } from './path'
+import { cidPathSegment, idPathSegment } from './path'
 
 export const downloadObject = async (
   api: AutoDriveApiHandler,
@@ -47,12 +47,9 @@ export const getAsyncDownload = async (
   api: AutoDriveApiHandler,
   downloadId: string,
 ): Promise<AsyncDownload> => {
-  const response = await api.sendDownloadRequest(
-    `/downloads/async/${encodeURIComponent(downloadId)}`,
-    {
-      method: 'GET',
-    },
-  )
+  const response = await api.sendDownloadRequest(`/downloads/async/${idPathSegment(downloadId)}`, {
+    method: 'GET',
+  })
 
   if (!response.ok) {
     throw await toApiError(response, 'Failed to get async download')
@@ -78,7 +75,7 @@ export const dismissAsyncDownload = async (
   downloadId: string,
 ): Promise<void> => {
   const response = await api.sendDownloadRequest(
-    `/downloads/async/${encodeURIComponent(downloadId)}/dismiss`,
+    `/downloads/async/${idPathSegment(downloadId)}/dismiss`,
     {
       method: 'POST',
     },
@@ -89,7 +86,7 @@ export const dismissAsyncDownload = async (
   }
 }
 export const publicDownloadUrl = (api: AutoDriveApiHandler, cid: string): string => {
-  return `${api.baseUrl}/objects/${encodeURIComponent(cid)}/public`
+  return `${api.baseUrl}/objects/${idPathSegment(cid)}/public`
 }
 
 export const downloadStatus = async (
