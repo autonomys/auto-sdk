@@ -134,7 +134,7 @@ export const createFileUploadWithinFolderUpload = async (
   }>,
 ): Promise<FileUpload> => {
   const response = await api.sendAPIRequest(
-    `/uploads/folder/${uploadId}/file`,
+    `/uploads/folder/${encodeURIComponent(uploadId)}/file`,
     {
       method: 'POST',
       headers: createUploadHeaders(),
@@ -178,7 +178,7 @@ export const uploadFileChunk = async (
   formData.append('index', index.toString())
 
   const response = await api.sendAPIRequest(
-    `/uploads/file/${uploadId}/chunk`,
+    `/uploads/file/${encodeURIComponent(uploadId)}/chunk`,
     {
       method: 'POST',
     },
@@ -208,7 +208,7 @@ export const completeUpload = async (
   api: AutoDriveApiHandler,
   { uploadId }: ArgsWithoutPagination<{ uploadId: string }>,
 ): Promise<CompleteUploadResponse> => {
-  const response = await api.sendAPIRequest(`/uploads/${uploadId}/complete`, {
+  const response = await api.sendAPIRequest(`/uploads/${encodeURIComponent(uploadId)}/complete`, {
     method: 'POST',
   })
 
