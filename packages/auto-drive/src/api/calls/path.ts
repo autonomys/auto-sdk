@@ -1,6 +1,8 @@
 // Auto Drive writes every CID with `cidToString` from auto-dag-data, which is
 // CIDv1 in lowercase base32: a `b` prefix and then only `a-z` and `2-7`.
-const CID_PATTERN = /^b[a-z2-7]+$/
+// auto-dag-data creates every CID with `cidFromBlakeHash` (CIDv1, raw codec,
+// 32-byte blake3 hash), which is 36 bytes, so 58 base32 characters after the `b`.
+const CID_PATTERN = /^b[a-z2-7]{58}$/
 
 /**
  * Checks a CID and returns it ready to put in a URL path.

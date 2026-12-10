@@ -153,7 +153,7 @@ const cidCalls: Array<{
 ]
 
 // Values that would change the route if they went into the path as they are,
-// plus CIDs in formats Auto Drive never uses.
+// plus CIDs in formats Auto Drive never uses and values of the wrong length.
 const invalidCids = [
   'bafyOTHER/delete?',
   'bafyVICTIM/delete#',
@@ -165,6 +165,9 @@ const invalidCids = [
   '',
   CID.toUpperCase(),
   'QmYwAPJzv5CZsnA625s3Xf2nemtYgPpHdWEz79ojWnPbdG',
+  'banana',
+  CID.slice(0, -1),
+  `${CID}a`,
 ]
 
 describe.each(cidCalls)('$name', ({ call, path, sender }) => {
