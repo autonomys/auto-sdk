@@ -64,6 +64,17 @@ describe('FilePreview text files', () => {
     expect(container.querySelector('video')).toBeNull()
   })
 
+  it('says an empty file is empty rather than not previewable', () => {
+    renderPreview({
+      metadata: fileMetadata('empty.txt', 'text/plain'),
+      gatewayUrl: 'https://gateway.example/file',
+      textContent: '',
+    })
+
+    expect(screen.getByText('File is empty')).toBeTruthy()
+    expect(screen.queryByText('File is not previewable')).toBeNull()
+  })
+
   it('shows only the start of a very large file', () => {
     const { container } = renderPreview({
       metadata: fileMetadata('huge.log', 'text/plain'),

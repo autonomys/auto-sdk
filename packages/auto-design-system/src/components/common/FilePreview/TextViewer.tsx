@@ -28,6 +28,8 @@ export const TextViewer = ({ content, extension }: TextViewerProps) => {
   ].includes(extension)
   const isTruncated = content.length > MAX_TEXT_PREVIEW_CHARS
 
+  if (!content) return <div className='text-center text-gray-500'>File is empty</div>
+
   return (
     <>
       <div className='relative overflow-hidden rounded-md'>

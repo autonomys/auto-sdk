@@ -78,7 +78,7 @@ export const FilePreview = ({
 
   // Each blob URL keeps its whole (decrypted) file in memory until revoked, so revoke it when the
   // file changes or the preview unmounts. A layout effect, so the preview doesn't flash
-  // "No preview available" before the URL is set.
+  // "File is not previewable" before the URL is set.
   useIsomorphicLayoutEffect(() => {
     if (!file || !needsBlobUrl) {
       setBlobUrl(null)
@@ -204,7 +204,10 @@ export const FilePreview = ({
       )
     }
     // Before the video check: `.ts` source files are typed as MPEG-TS video (video/mp2t)
-    if (textContent && (mimeType.startsWith('text/') || TEXT_EXTENSIONS.includes(extension))) {
+    if (
+      textContent !== null &&
+      (mimeType.startsWith('text/') || TEXT_EXTENSIONS.includes(extension))
+    ) {
       return (
         <>
           <TextViewer content={textContent} extension={extension} />
