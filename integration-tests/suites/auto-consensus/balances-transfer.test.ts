@@ -1,8 +1,16 @@
 import { account, balance, events, totalIssuance, transfer } from '@autonomys/auto-consensus'
-import { address, generateWallet, signAndSendTx } from '@autonomys/auto-utils'
+import { address, generateWallet, getNetworkRpcUrls, signAndSendTx } from '@autonomys/auto-utils'
 import { TEST_CONFIG, cleanupChains, setupChains, setupWallets, waitForBlocks } from '../../helpers'
 
 const TRANSFER_AMOUNT = 1_000_000_000_000_000_000n
+
+// totalIssuance() opens its own connection from the network id, so it can only reach the
+// localhost network's RPC URL and would hang when CONSENSUS_RPC_URL points anywhere else
+const testOnLocalhostRpc = getNetworkRpcUrls(TEST_CONFIG.network).includes(
+  TEST_CONFIG.endpoints.consensus,
+)
+  ? test
+  : test.skip
 
 describe('Auto Consensus Balances & Transfers', () => {
   let apis: Awaited<ReturnType<typeof setupChains>>
@@ -30,7 +38,7 @@ describe('Auto Consensus Balances & Transfers', () => {
   })
 
   describe('totalIssuance()', () => {
-    test('returns the consensus total issuance', async () => {
+    testOnLocalhostRpc('returns the consensus total issuance', async () => {
       const issuance = await totalIssuance(TEST_CONFIG.network.networkId)
 
       expect(BigInt(issuance.toString())).toBeGreaterThan(0n)
@@ -56,9 +64,8 @@ describe('Auto Consensus Balances & Transfers', () => {
       const aliceAddress = address(aliceAccount.address)
       const bobAddress = address(bobAccount.address)
 
-      const aliceBalanceBefore = await balance(apis.consensus, aliceAddress)
-      const bobBalanceBefore = await balance(apis.consensus, bobAddress)
       const aliceAccountBefore = await account(apis.consensus, aliceAddress)
+      const bobBalanceBefore = await balance(apis.consensus, bobAddress)
 
       await signAndSendTx(
         aliceAccount,
@@ -69,13 +76,14 @@ describe('Auto Consensus Balances & Transfers', () => {
 
       await waitForBlocks(apis.consensus, 1)
 
-      const aliceBalanceAfter = await balance(apis.consensus, aliceAddress)
-      const bobBalanceAfter = await balance(apis.consensus, bobAddress)
       const aliceAccountAfter = await account(apis.consensus, aliceAddress)
+      const bobBalanceAfter = await balance(apis.consensus, bobAddress)
 
       expect(aliceAccountAfter.nonce).toBe(aliceAccountBefore.nonce + 1n)
-      expect(aliceBalanceAfter.free).toBeLessThan(aliceBalanceBefore.free)
-      expect(aliceBalanceAfter.free).toBeLessThanOrEqual(aliceBalanceBefore.free - TRANSFER_AMOUNT)
+      expect(aliceAccountAfter.data.free).toBeLessThan(aliceAccountBefore.data.free)
+      expect(aliceAccountAfter.data.free).toBeLessThanOrEqual(
+        aliceAccountBefore.data.free - TRANSFER_AMOUNT,
+      )
       expect(bobBalanceAfter.free).toBeGreaterThanOrEqual(bobBalanceBefore.free + TRANSFER_AMOUNT)
     }, 180000)
   })
