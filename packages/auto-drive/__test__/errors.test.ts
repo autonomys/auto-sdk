@@ -6,6 +6,8 @@ import { createFolderUpload } from '../src/api/calls/upload'
 import { shareObject } from '../src/api/calls/write'
 import { AutoDriveApiHandler } from '../src/api/types'
 
+const CID = 'bafkr6ie6bmatqklzhvyjbvbeb5lg6lptibzpcxsmzv33ttplzdw2wsl2ta'
+
 const json = (status: number, body: unknown, statusText = '') =>
   new Response(JSON.stringify(body), {
     status,
@@ -102,15 +104,15 @@ describe('API calls surface the server message', () => {
   })
 
   it.each([
-    ['getObject', (api: AutoDriveApiHandler) => getObject(api, { cid: 'cid' }), 'get object'],
+    ['getObject', (api: AutoDriveApiHandler) => getObject(api, { cid: CID }), 'get object'],
     [
       'shareObject',
-      (api: AutoDriveApiHandler) => shareObject(api, { cid: 'cid', publicId: 'user' }),
+      (api: AutoDriveApiHandler) => shareObject(api, { cid: CID, publicId: 'user' }),
       'share object',
     ],
     [
       'createAsyncDownload',
-      (api: AutoDriveApiHandler) => createAsyncDownload(api, 'cid'),
+      (api: AutoDriveApiHandler) => createAsyncDownload(api, CID),
       'create async download',
     ],
     ['getStoragePrice', getStoragePrice, 'fetch storage price'],

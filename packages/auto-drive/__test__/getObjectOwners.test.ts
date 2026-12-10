@@ -3,7 +3,7 @@ import { Owner, OwnerRole } from '../src/api/models/objects'
 import { AutoDriveApiHandler } from '../src/api/types'
 
 describe('getObjectOwners', () => {
-  const cid = 'bafkr6itest'
+  const cid = 'bafkr6ie6bmatqklzhvyjbvbeb5lg6lptibzpcxsmzv33ttplzdw2wsl2ta'
   const owners: Owner[] = [
     { oauthProvider: 'google', oauthUserId: 'user-123', role: OwnerRole.ADMIN },
   ]
