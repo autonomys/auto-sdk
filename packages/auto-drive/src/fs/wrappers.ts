@@ -4,7 +4,6 @@ import path from 'path'
 import { apiCalls } from '../api/index'
 import { GenericFileWithinFolder } from '../api/models/file'
 import { constructFromFileSystemEntries } from '../api/models/folderTree'
-import { CompressionAlgorithm } from '../api/models/uploads'
 import { AutoDriveApi, UploadFileOptions, UploadFolderOptions } from '../api/types'
 import { assertValidCustomerReference } from '../utils/customerReference'
 import { lookupMimeType } from '../utils/mimeType'
@@ -115,12 +114,6 @@ export const uploadFolderFromFolderPath = async (
   const folderUpload = await apiCalls.createFolderUpload(api, {
     fileTree,
     customerReference,
-    uploadOptions: {
-      compression: {
-        algorithm: CompressionAlgorithm.ZLIB,
-        level: 9,
-      },
-    },
   })
 
   const genericFiles: GenericFileWithinFolder[] = files.map((file) => {
