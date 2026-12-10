@@ -115,7 +115,8 @@ export const header = async (api: Api) => await rpc<Header>(api, 'chain.getHeade
  * ```
  */
 export const block = async (api: Api, blockHash?: string) =>
-  await rpc<SignedBlock>(api, 'chain.getBlock', [blockHash])
+  // An explicit undefined is encoded as the zero hash, so omit it to get the latest block
+  await rpc<SignedBlock>(api, 'chain.getBlock', blockHash === undefined ? [] : [blockHash])
 
 /**
  * Retrieves and parses all extrinsics from a block.
@@ -223,7 +224,12 @@ export const blockNumber = async (api: Api): Promise<number> => {
  * ```
  */
 export const blockHash = async (api: Api, blockNumber?: number) => {
-  const _blockHash = await rpc<BlockHash>(api, 'chain.getBlockHash', [blockNumber])
+  // An explicit undefined is encoded as block 0, so omit it to get the latest hash
+  const _blockHash = await rpc<BlockHash>(
+    api,
+    'chain.getBlockHash',
+    blockNumber === undefined ? [] : [blockNumber],
+  )
   return _blockHash.toString()
 }
 
