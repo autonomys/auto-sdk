@@ -131,5 +131,19 @@ describe('Node fs wrappers cross-platform path handling', () => {
         undefined,
       )
     })
+
+    it('does not set compression uploadOptions on unencrypted folder uploads', async () => {
+      const createFolderUploadSpy = jest
+        .spyOn(apiCalls, 'createFolderUpload')
+        .mockResolvedValue({ id: 'folder-upload-id' } as never)
+      jest.spyOn(apiCalls, 'completeUpload').mockResolvedValue({ cid: 'folder-cid' })
+      jest.spyOn(fsUtils, 'getFiles').mockResolvedValue(['/workspace/bundle/file.txt'])
+      jest.replaceProperty(path, 'sep', '/')
+
+      await uploadFolderFromFolderPath(mockApi, '/workspace/bundle')
+
+      expect(createFolderUploadSpy).toHaveBeenCalledTimes(1)
+      expect(createFolderUploadSpy.mock.calls[0][1].uploadOptions).toBeUndefined()
+    })
   })
 })

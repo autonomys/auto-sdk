@@ -1,6 +1,6 @@
 import { OffchainMetadata } from '@autonomys/auto-dag-data'
 import { NetworkId } from '@autonomys/auto-utils/constants'
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { Arguments } from './Arguments'
 import { AudioPlayer } from './AudioPlayer'
 import { DecryptionErrorDisplay } from './DecryptionErrorDisplay'
@@ -32,6 +32,23 @@ export type FilePreviewProps = {
   handleDecrypt: (password: string) => void
 }
 
+const useObjectUrl = (blob: Blob | null) => {
+  const [current, setCurrent] = useState<{ blob: Blob; url: string } | null>(null)
+
+  useEffect(() => {
+    if (!blob) return
+    const url = URL.createObjectURL(blob)
+    setCurrent({ blob, url })
+    return () => {
+      URL.revokeObjectURL(url)
+      // So that if this blob needs a URL again, the revoked one is not rendered meanwhile.
+      setCurrent(null)
+    }
+  }, [blob])
+
+  return current?.blob === blob ? current.url : null
+}
+
 export const FilePreview = ({
   metadata,
   isAstral = false,
@@ -49,6 +66,10 @@ export const FilePreview = ({
 }: FilePreviewProps) => {
   const [isModalOpen, setModalOpen] = useState(false)
 
+  const needsObjectUrl = !!file && (!!metadata.uploadOptions?.encryption || !gatewayUrl)
+  const objectUrl = useObjectUrl(needsObjectUrl ? file : null)
+  const isObjectUrlPending = needsObjectUrl && !objectUrl
+
   const fileData = useMemo(() => {
     // For non-encrypted files that can be displayed directly, use gateway URL even without file blob
     if (!file && !metadata.uploadOptions?.encryption && gatewayUrl) {
@@ -64,8 +85,9 @@ export const FilePreview = ({
     if (!file) return null
 
     const uri = metadata.uploadOptions?.encryption
-      ? URL.createObjectURL(file) // For encrypted files, always use the blob URL (decrypted content)
-      : gatewayUrl || URL.createObjectURL(file) // For non-encrypted files, prefer gateway URL
+      ? objectUrl // For encrypted files, always use the blob URL (decrypted content)
+      : gatewayUrl || objectUrl // For non-encrypted files, prefer gateway URL
+    if (!uri) return null
 
     const data = {
       uri,
@@ -74,7 +96,7 @@ export const FilePreview = ({
     }
 
     return data
-  }, [file, metadata, gatewayUrl])
+  }, [file, metadata, gatewayUrl, objectUrl])
 
   const renderErrorStates = () => {
     if (loading) {
@@ -131,6 +153,9 @@ export const FilePreview = ({
           />
         </>
       )
+    }
+    if (isFilePreview && isObjectUrlPending) {
+      return <LoadingSpinner isAutoDrive={isAutoDrive} isAstral={isAstral} />
     }
     if (!isFilePreview || !fileData) {
       return (
@@ -285,6 +310,7 @@ export const FilePreview = ({
     file,
     isFilePreview,
     fileData,
+    isObjectUrlPending,
     textContent,
     gatewayUrl,
     isDecrypted,
