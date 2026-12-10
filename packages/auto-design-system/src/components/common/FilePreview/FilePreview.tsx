@@ -16,6 +16,25 @@ import { PDFViewer } from './PDFViewer'
 import { TextViewer } from './TextViewer'
 import { VideoPlayer } from './VideoPlayer'
 
+const TEXT_EXTENSIONS = [
+  'js',
+  'jsx',
+  'ts',
+  'tsx',
+  'html',
+  'css',
+  'py',
+  'java',
+  'rb',
+  'go',
+  'rs',
+  'php',
+  'txt',
+  'md',
+  'xml',
+  'csv',
+]
+
 export type FilePreviewProps = {
   metadata: OffchainMetadata
   isAstral?: boolean
@@ -204,6 +223,23 @@ export const FilePreview = ({
         </>
       )
     }
+    // Before the video check: `.ts` source files are typed as MPEG-TS video (video/mp2t)
+    if (
+      textContent !== null &&
+      (mimeType.startsWith('text/') || TEXT_EXTENSIONS.includes(extension))
+    ) {
+      return (
+        <>
+          <TextViewer content={textContent} extension={extension} />
+          <DirectGatewayLink
+            gatewayUrl={gatewayUrl}
+            isEncrypted={!!metadata.uploadOptions?.encryption}
+            isAutoDrive={isAutoDrive}
+            isAstral={isAstral}
+          />
+        </>
+      )
+    }
     if (
       mimeType.startsWith('video/') ||
       ['mp4', 'webm', 'avi', 'mov', 'mkv', 'flv', 'wmv'].includes(extension)
@@ -227,40 +263,6 @@ export const FilePreview = ({
       return (
         <>
           <AudioPlayer src={fileData.uri} />
-          <DirectGatewayLink
-            gatewayUrl={gatewayUrl}
-            isEncrypted={!!metadata.uploadOptions?.encryption}
-            isAutoDrive={isAutoDrive}
-            isAstral={isAstral}
-          />
-        </>
-      )
-    }
-    if (
-      textContent &&
-      (mimeType.startsWith('text/') ||
-        [
-          'js',
-          'jsx',
-          'ts',
-          'tsx',
-          'html',
-          'css',
-          'py',
-          'java',
-          'rb',
-          'go',
-          'rust',
-          'php',
-          'txt',
-          'md',
-          'xml',
-          'csv',
-        ].includes(extension))
-    ) {
-      return (
-        <>
-          <TextViewer content={textContent} extension={extension} />
           <DirectGatewayLink
             gatewayUrl={gatewayUrl}
             isEncrypted={!!metadata.uploadOptions?.encryption}
@@ -314,6 +316,9 @@ export const FilePreview = ({
     textContent,
     gatewayUrl,
     isDecrypted,
+    isAstral,
+    isAutoDrive,
+    network,
   ])
 
   return (

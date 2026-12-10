@@ -138,6 +138,8 @@ export const decryptFileData = async (password: string, fileData: FileData): Pro
 // Helper function to determine if a file can be displayed directly via URL
 export const canDisplayDirectly = (metadata: OffchainMetadata): boolean => {
   if (metadata.uploadOptions?.encryption) return false // Encrypted files need decryption
+  // Text wins over a media MIME type: `.ts` source files are typed as MPEG-TS video (video/mp2t)
+  if (needsContentParsing(metadata)) return false
 
   const extension = metadata.name?.split('.').pop()?.toLowerCase() || ''
   const mimeType = 'mimeType' in metadata ? (metadata.mimeType as string)?.toLowerCase() || '' : ''
@@ -207,7 +209,7 @@ export const needsContentParsing = (metadata: OffchainMetadata): boolean => {
     'java',
     'rb',
     'go',
-    'rust',
+    'rs',
     'php',
     'txt',
     'md',
