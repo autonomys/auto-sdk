@@ -34,8 +34,9 @@ export const PasswordModal = ({ isOpen, onClose, onConfirm }: PasswordModalProps
             onChange={(e) => setPassword(e.target.value)}
           />
           <button
-            className='mt-4 rounded-lg text-xs bg-auto-explorer-buttonLightFrom px-4 py-2.5 font-normal leading-4 text-white dark:bg-auto-explorer-buttonDarkFrom'
+            className='mt-4 rounded-lg text-xs bg-auto-explorer-buttonLightFrom px-4 py-2.5 font-normal leading-4 text-white disabled:cursor-not-allowed disabled:opacity-70 dark:bg-auto-explorer-buttonDarkFrom'
             onClick={handleConfirm}
+            disabled={!password}
           >
             Confirm
           </button>
