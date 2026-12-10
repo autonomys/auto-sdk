@@ -1,6 +1,6 @@
 import { OffchainMetadata } from '@autonomys/auto-dag-data'
 import { NetworkId } from '@autonomys/auto-utils/constants'
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { Arguments } from './Arguments'
 import { AudioPlayer } from './AudioPlayer'
 import { DecryptionErrorDisplay } from './DecryptionErrorDisplay'
@@ -15,6 +15,28 @@ import { PasswordModal } from './PasswordModal'
 import { PDFViewer } from './PDFViewer'
 import { TextViewer } from './TextViewer'
 import { VideoPlayer } from './VideoPlayer'
+
+const TEXT_EXTENSIONS = [
+  'js',
+  'jsx',
+  'ts',
+  'tsx',
+  'html',
+  'css',
+  'py',
+  'java',
+  'rb',
+  'go',
+  'rs',
+  'php',
+  'txt',
+  'md',
+  'xml',
+  'csv',
+]
+
+// React 18 warns about useLayoutEffect during server rendering
+const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
 
 export type FilePreviewProps = {
   metadata: OffchainMetadata
@@ -49,32 +71,34 @@ export const FilePreview = ({
 }: FilePreviewProps) => {
   const [isModalOpen, setModalOpen] = useState(false)
 
-  const fileData = useMemo(() => {
-    // For non-encrypted files that can be displayed directly, use gateway URL even without file blob
-    if (!file && !metadata.uploadOptions?.encryption && gatewayUrl) {
-      const data = {
-        uri: gatewayUrl,
-        fileName: metadata.name,
-        fileType:
-          metadata.type === 'file' && 'mimeType' in metadata ? metadata.mimeType : undefined,
-      }
-      return data
+  const isEncrypted = !!metadata.uploadOptions?.encryption
+  // Encrypted files always show the decrypted blob; other files prefer the gateway URL
+  const needsBlobUrl = !!file && (isEncrypted || !gatewayUrl)
+  const [blobUrl, setBlobUrl] = useState<string | null>(null)
+
+  // Each blob URL keeps its whole (decrypted) file in memory until revoked, so revoke it when the
+  // file changes or the preview unmounts. A layout effect, so the preview doesn't flash
+  // "No preview available" before the URL is set.
+  useIsomorphicLayoutEffect(() => {
+    if (!file || !needsBlobUrl) {
+      setBlobUrl(null)
+      return
     }
+    const url = URL.createObjectURL(file)
+    setBlobUrl(url)
+    return () => URL.revokeObjectURL(url)
+  }, [file, needsBlobUrl])
 
-    if (!file) return null
+  const fileData = useMemo(() => {
+    const uri = needsBlobUrl ? blobUrl : isEncrypted ? null : gatewayUrl
+    if (!uri) return null
 
-    const uri = metadata.uploadOptions?.encryption
-      ? URL.createObjectURL(file) // For encrypted files, always use the blob URL (decrypted content)
-      : gatewayUrl || URL.createObjectURL(file) // For non-encrypted files, prefer gateway URL
-
-    const data = {
+    return {
       uri,
       fileName: metadata.name,
       fileType: metadata.type === 'file' && 'mimeType' in metadata ? metadata.mimeType : undefined,
     }
-
-    return data
-  }, [file, metadata, gatewayUrl])
+  }, [needsBlobUrl, blobUrl, isEncrypted, gatewayUrl, metadata])
 
   const renderErrorStates = () => {
     if (loading) {
@@ -179,6 +203,20 @@ export const FilePreview = ({
         </>
       )
     }
+    // Before the video check: `.ts` source files are typed as MPEG-TS video (video/mp2t)
+    if (textContent && (mimeType.startsWith('text/') || TEXT_EXTENSIONS.includes(extension))) {
+      return (
+        <>
+          <TextViewer content={textContent} extension={extension} />
+          <DirectGatewayLink
+            gatewayUrl={gatewayUrl}
+            isEncrypted={!!metadata.uploadOptions?.encryption}
+            isAutoDrive={isAutoDrive}
+            isAstral={isAstral}
+          />
+        </>
+      )
+    }
     if (
       mimeType.startsWith('video/') ||
       ['mp4', 'webm', 'avi', 'mov', 'mkv', 'flv', 'wmv'].includes(extension)
@@ -202,40 +240,6 @@ export const FilePreview = ({
       return (
         <>
           <AudioPlayer src={fileData.uri} />
-          <DirectGatewayLink
-            gatewayUrl={gatewayUrl}
-            isEncrypted={!!metadata.uploadOptions?.encryption}
-            isAutoDrive={isAutoDrive}
-            isAstral={isAstral}
-          />
-        </>
-      )
-    }
-    if (
-      textContent &&
-      (mimeType.startsWith('text/') ||
-        [
-          'js',
-          'jsx',
-          'ts',
-          'tsx',
-          'html',
-          'css',
-          'py',
-          'java',
-          'rb',
-          'go',
-          'rust',
-          'php',
-          'txt',
-          'md',
-          'xml',
-          'csv',
-        ].includes(extension))
-    ) {
-      return (
-        <>
-          <TextViewer content={textContent} extension={extension} />
           <DirectGatewayLink
             gatewayUrl={gatewayUrl}
             isEncrypted={!!metadata.uploadOptions?.encryption}
@@ -288,6 +292,9 @@ export const FilePreview = ({
     textContent,
     gatewayUrl,
     isDecrypted,
+    isAstral,
+    isAutoDrive,
+    network,
   ])
 
   return (

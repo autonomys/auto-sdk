@@ -1,7 +1,7 @@
 import React, { FC, useEffect, useState } from 'react'
 import ReactJsonImport from 'react-json-view'
 import { NoPreviewAvailable } from './NoPreviewAvailable'
-import { TextViewer } from './TextViewer'
+import { MAX_TEXT_PREVIEW_CHARS, TextViewer } from './TextViewer'
 
 // react-json-view is CommonJS with the component on `.default`. Consumers load this package's
 // ESM build as strict ESM ("type": "module") and Rollup's CJS build requires it as is, so in
@@ -33,8 +33,6 @@ const theme = {
   base0F: 'inherit',
 }
 
-const MAX_RAW_PREVIEW_CHARS = 200_000
-
 type Preview =
   | { kind: 'json'; value: object }
   | { kind: 'text'; text: string; isValidJson: boolean; isTruncated: boolean }
@@ -46,9 +44,9 @@ const isJsonContainer = (value: unknown): value is object =>
 
 const rawTextPreview = (text: string, isValidJson: boolean): Preview => ({
   kind: 'text',
-  text: text.slice(0, MAX_RAW_PREVIEW_CHARS),
+  text: text.slice(0, MAX_TEXT_PREVIEW_CHARS),
   isValidJson,
-  isTruncated: text.length > MAX_RAW_PREVIEW_CHARS,
+  isTruncated: text.length > MAX_TEXT_PREVIEW_CHARS,
 })
 
 const parsePreview = (text: string): Preview => {
@@ -108,7 +106,7 @@ export const Arguments: FC<Props> = ({ file, collapseAtEntry = 5 }) => {
         <TextViewer content={preview.text} extension={preview.isValidJson ? 'json' : 'txt'} />
         {preview.isTruncated && (
           <div className='mt-2 text-sm text-gray-500 dark:text-gray-400'>
-            Preview truncated to the first {MAX_RAW_PREVIEW_CHARS.toLocaleString('en-US')}{' '}
+            Preview truncated to the first {MAX_TEXT_PREVIEW_CHARS.toLocaleString('en-US')}{' '}
             characters.
           </div>
         )}
