@@ -171,7 +171,7 @@ console.log(`The folder is uploaded and its cid is ${folderCID}`)
 
 **Note: If a folder is tried to be encrypted a zip file would be generated and that file would be encrypted and uploaded.**
 
-**Note: The root of the upload is the folder's own name: uploading `/home/alice/projects/site` creates a root folder `site`. Symbolic links inside the folder are skipped, so the files they point to are not uploaded.**
+**Note: The root of the upload is the folder's own name: uploading `/home/alice/projects/site` creates a root folder `site`. Only regular files are uploaded: symbolic links, sockets and named pipes inside the folder are skipped, so a link never uploads the file it points to. `folderPath` must be a folder; use `uploadFileFromFilepath` for a single file.**
 
 ### How to tag an upload with a customer reference?
 

@@ -3,7 +3,7 @@ import fs from 'fs'
 import path from 'path'
 import { apiCalls } from '../api/index'
 import { GenericFileWithinFolder } from '../api/models/file'
-import { constructFromFileSystemEntries } from '../api/models/folderTree'
+import { constructFromFileSystemEntries, FolderTree } from '../api/models/folderTree'
 import { AutoDriveApi, UploadFileOptions, UploadFolderOptions } from '../api/types'
 import { assertValidCustomerReference } from '../utils/customerReference'
 import { lookupMimeType } from '../utils/mimeType'
@@ -72,7 +72,8 @@ export const uploadFileFromFilepath = (
  * local directories above it are not uploaded. Symbolic links inside the
  * folder are skipped, not followed: a link can point anywhere on the disk, and
  * Auto Drive has no way to store the link itself. A link passed as
- * `folderPath` is followed, since the caller chose it.
+ * `folderPath` is followed, since the caller chose it. An empty folder is
+ * uploaded as an empty folder with its own name.
  *
  * @param {AutoDriveApi} api - The API instance used to send requests.
  * @param {string} folderPath - The path of the folder to be uploaded.
@@ -81,7 +82,8 @@ export const uploadFileFromFilepath = (
  * @param {string} [options.password] - An optional password for encrypting the files.
  * @param {string} [options.customerReference] - Your reference for the customer the upload is for (optional).
  * @returns {Promise<PromisedObservable<UploadFileStatus | UploadFolderStatus>>} - A promise that resolves to an observable that tracks the upload progress.
- * @throws {Error} - Throws an error if the upload fails at any stage.
+ * @throws {Error} - Throws an error if `folderPath` is not a folder (use
+ * `uploadFileFromFilepath` for a file), or if the upload fails at any stage.
  */
 export const uploadFolderFromFolderPath = async (
   api: AutoDriveApi,
@@ -95,21 +97,32 @@ export const uploadFolderFromFolderPath = async (
   assertValidCustomerReference(customerReference)
 
   const files = await getFiles(folderPath)
-  // Entries are relative to the folder's parent, so the root of the tree is the
-  // folder's own name and no local directory above it goes into the upload.
   const folder = toPosixPath(path.resolve(folderPath))
+  const folderName = path.posix.basename(folder)
   const parent = path.posix.dirname(folder)
   const entries = files.map((file) => path.posix.relative(parent, toPosixPath(path.resolve(file))))
-  const fileTree = constructFromFileSystemEntries(entries)
+  // With no entries the tree builder returns its `root` placeholder, so an empty
+  // folder (or one with only links) is built here with the folder's own name.
+  const fileTree: FolderTree =
+    entries.length > 0
+      ? constructFromFileSystemEntries(entries)
+      : { name: folderName, type: 'folder', children: [], id: `/${folderName}` }
+
+  // A file path gives a tree that is a single file, which the server rejects
+  // with a 400 and the zip of an encrypted upload cannot be built from.
+  if (fileTree.type === 'file') {
+    throw new Error(
+      `Not a folder: ${folderPath}. Use uploadFileFromFilepath to upload a single file`,
+    )
+  }
 
   if (password) {
     const filesMap = Object.fromEntries(files.map((file, index) => [entries[index], file]))
     const zipBlob = await constructZipFromTreeAndFileSystemPaths(fileTree, filesMap)
-    const name = path.posix.basename(folder)
     return api.uploadFile(
       {
         read: () => fileToIterable(zipBlob),
-        name: `${name}.zip`,
+        name: `${folderName}.zip`,
         mimeType: 'application/zip',
         size: zipBlob.size,
       },

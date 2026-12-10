@@ -60,7 +60,11 @@ describe('Node fs wrappers cross-platform path handling', () => {
   })
 
   describe('uploadFolderFromFolderPath', () => {
-    it('builds the same nested folderTree for Windows paths as POSIX paths', async () => {
+    // On a Windows host `path.resolve` is the win32 one even when `path.sep` is replaced,
+    // so the POSIX half resolves to `C:\workspace\bundle`. CI runs on Linux.
+    const itPosix = process.platform === 'win32' ? it.skip : it
+
+    itPosix('builds the same nested folderTree for Windows paths as POSIX paths', async () => {
       const createFolderUploadSpy = jest
         .spyOn(apiCalls, 'createFolderUpload')
         .mockResolvedValue({ id: 'folder-upload-id' } as never)

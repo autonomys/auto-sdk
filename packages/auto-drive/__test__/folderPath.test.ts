@@ -1,4 +1,5 @@
 import fs from 'fs'
+import net from 'net'
 import os from 'os'
 import path from 'path'
 import { apiCalls } from '../src/api/calls/index'
@@ -7,8 +8,9 @@ import { AutoDriveApi } from '../src/api/types'
 import * as fsUtils from '../src/fs/utils'
 import { uploadFolderFromFolderPath } from '../src/fs/wrappers'
 
-// Real folders on disk: `<tmp>/projects/site` with a file, a subfolder, links
-// to a file and a folder outside it, and a link loop.
+// Real folders on disk: `<tmp>/projects/site` with a file and a subfolder.
+// Symbolic links are created only in the tests that need them, since Windows
+// needs extra rights to create them.
 let tmp: string
 let site: string
 
@@ -18,28 +20,41 @@ beforeAll(() => {
   fs.mkdirSync(path.join(site, 'css'), { recursive: true })
   fs.writeFileSync(path.join(site, 'index.html'), '<h1>hi</h1>')
   fs.writeFileSync(path.join(site, 'css', 'main.css'), 'h1 {}')
-
-  const outside = path.join(tmp, 'outside')
-  fs.mkdirSync(outside)
-  fs.writeFileSync(path.join(outside, 'id_rsa'), 'secret')
-  fs.symlinkSync(path.join(outside, 'id_rsa'), path.join(site, 'key'))
-  fs.symlinkSync(outside, path.join(site, 'link-to-outside'))
-  fs.symlinkSync(path.join(site, 'loop'), path.join(site, 'loop'))
 })
 
 afterAll(() => {
   fs.rmSync(tmp, { recursive: true, force: true })
 })
 
+// A copy of `site` named `name` with links to a file and a folder outside it,
+// and a link loop.
+const createFolderWithLinks = (name: string) => {
+  const folder = path.join(tmp, 'projects', name)
+  fs.cpSync(site, folder, { recursive: true })
+
+  const outside = path.join(tmp, `outside-${name}`)
+  fs.mkdirSync(outside)
+  fs.writeFileSync(path.join(outside, 'id_rsa'), 'secret')
+  fs.symlinkSync(path.join(outside, 'id_rsa'), path.join(folder, 'key'))
+  fs.symlinkSync(outside, path.join(folder, 'link-to-outside'))
+  fs.symlinkSync(path.join(folder, 'loop'), path.join(folder, 'loop'))
+  return folder
+}
+
+// A socket is created with a path only on POSIX; on Windows `listen` creates a named pipe.
+const itWithSockets = process.platform === 'win32' ? it.skip : it
+
 const sorted = (files: string[]) => [...files].sort()
 
 describe('getFiles', () => {
   it('skips symbolic links inside the folder, also link loops', async () => {
-    const files = await fsUtils.getFiles(site)
+    const folder = createFolderWithLinks('with-links')
+
+    const files = await fsUtils.getFiles(folder)
 
     expect(sorted(files)).toEqual([
-      path.join(site, 'css', 'main.css'),
-      path.join(site, 'index.html'),
+      path.join(folder, 'css', 'main.css'),
+      path.join(folder, 'index.html'),
     ])
   })
 
@@ -53,6 +68,24 @@ describe('getFiles', () => {
       path.join(link, 'css', 'main.css'),
       path.join(link, 'index.html'),
     ])
+  })
+
+  itWithSockets('skips sockets inside the folder', async () => {
+    const folder = path.join(tmp, 'projects', 'with-socket')
+    fs.cpSync(site, folder, { recursive: true })
+    const server = net.createServer()
+    await new Promise<void>((resolve) => server.listen(path.join(folder, 'daemon.ipc'), resolve))
+
+    try {
+      const files = await fsUtils.getFiles(folder)
+
+      expect(sorted(files)).toEqual([
+        path.join(folder, 'css', 'main.css'),
+        path.join(folder, 'index.html'),
+      ])
+    } finally {
+      await new Promise((resolve) => server.close(resolve))
+    }
   })
 })
 
@@ -111,11 +144,69 @@ describe('uploadFolderFromFolderPath', () => {
   })
 
   it('does not upload the targets of symbolic links', async () => {
-    const { paths } = await upload(site)
+    const { paths } = await upload(createFolderWithLinks('upload-links'))
 
     expect(paths).not.toContainEqual(expect.stringContaining('id_rsa'))
     expect(paths).not.toContainEqual(expect.stringContaining('key'))
     expect(paths).not.toContainEqual(expect.stringContaining('loop'))
+  })
+
+  it('uploads an empty folder with its own name, not as root', async () => {
+    const empty = path.join(tmp, 'projects', 'empty')
+    fs.mkdirSync(empty)
+
+    const { fileTree, paths } = await upload(empty)
+
+    expect(fileTree).toEqual({ name: 'empty', type: 'folder', children: [], id: '/empty' })
+    expect(paths).toEqual([])
+  })
+
+  it('uploads a folder with only links with its own name, not as root', async () => {
+    const onlyLinks = path.join(tmp, 'projects', 'only-links')
+    fs.mkdirSync(onlyLinks)
+    fs.symlinkSync(path.join(site, 'index.html'), path.join(onlyLinks, 'index.html'))
+
+    const { fileTree, paths } = await upload(onlyLinks)
+
+    expect(fileTree).toEqual({
+      name: 'only-links',
+      type: 'folder',
+      children: [],
+      id: '/only-links',
+    })
+    expect(paths).toEqual([])
+  })
+
+  it.each([
+    ['without a password', undefined],
+    ['with a password', 'secret'],
+  ])('rejects a file path %s before anything is uploaded', async (_, password) => {
+    const createFolderUpload = jest.spyOn(apiCalls, 'createFolderUpload')
+    const zipSpy = jest.spyOn(fsUtils, 'constructZipFromTreeAndFileSystemPaths')
+    const file = path.join(site, 'index.html')
+
+    await expect(uploadFolderFromFolderPath(mockApi, file, { password })).rejects.toThrow(
+      `Not a folder: ${file}. Use uploadFileFromFilepath to upload a single file`,
+    )
+    expect(createFolderUpload).not.toHaveBeenCalled()
+    expect(zipSpy).not.toHaveBeenCalled()
+    expect(mockApi.uploadFile).not.toHaveBeenCalled()
+  })
+
+  itWithSockets('does not upload sockets inside the folder', async () => {
+    const folder = path.join(tmp, 'projects', 'upload-socket')
+    fs.cpSync(site, folder, { recursive: true })
+    const server = net.createServer()
+    await new Promise<void>((resolve) => server.listen(path.join(folder, 'daemon.ipc'), resolve))
+
+    try {
+      const { fileTree, paths } = await upload(folder)
+
+      expect(sorted(paths)).toEqual(['upload-socket/css/main.css', 'upload-socket/index.html'])
+      expect(namesAndIds(fileTree)).not.toContain('daemon.ipc')
+    } finally {
+      await new Promise((resolve) => server.close(resolve))
+    }
   })
 
   it('uses the same relative keys for the files map of an encrypted upload', async () => {

@@ -10,6 +10,8 @@ import { FolderTree, FolderTreeFolder } from '../api/models/folderTree'
  * The path the caller passes is followed if it is a link, but symbolic links
  * inside the folder are skipped (`lstat`, not `stat`): following them would
  * read files from outside the folder, and a link loop would fail with `ELOOP`.
+ * Only regular files are listed: a socket fails when it is read and a named
+ * pipe blocks until something writes to it.
  */
 export const getFiles = async (folderPath: string): Promise<string[]> => {
   const stat = await fs.stat(folderPath)
@@ -23,10 +25,10 @@ const getFilesWithin = async (folderPath: string): Promise<string[]> => {
     const filePath = path.join(folderPath, file)
     const stat = await fs.lstat(filePath)
 
-    if (stat.isSymbolicLink()) {
-      return []
+    if (stat.isDirectory()) {
+      return getFilesWithin(filePath)
     }
-    return stat.isDirectory() ? getFilesWithin(filePath) : [filePath]
+    return stat.isFile() ? [filePath] : []
   })
   const allFiles = await Promise.all(promises)
   return allFiles.flat()
