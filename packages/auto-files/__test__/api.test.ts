@@ -175,3 +175,21 @@ describe('getNode', () => {
     )
   })
 })
+
+describe('unbanFile', () => {
+  const api = createAutoFilesApi(BASE_URL, 'test-secret')
+
+  afterEach(() => {
+    jest.restoreAllMocks()
+  })
+
+  it('keeps a CID with path characters in its own path segment', async () => {
+    const fetchMock = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify({ success: true })))
+
+    await api.unbanFile(`${CID}/ban?`)
+
+    expect(String(fetchMock.mock.calls[0][0])).toBe(`${BASE_URL}/moderation/${CID}%2Fban%3F/unban`)
+  })
+})

@@ -51,7 +51,9 @@ export const createAutoFilesApi = (baseUrl: string, apiSecret: string) => {
    * @throws Error if the chunk fetch fails
    */
   const getChunk = async (cid: string, chunk: number): Promise<ArrayBuffer | null> => {
-    const response = await authFetch(`${baseUrl}/files/${cid}/partial?chunk=${chunk}`)
+    const response = await authFetch(
+      `${baseUrl}/files/${encodeURIComponent(cid)}/partial?chunk=${chunk}`,
+    )
     if (!response.ok) {
       throw new Error(`Error fetching chunk: ${response.status} ${response.statusText}`)
     }
@@ -76,7 +78,7 @@ export const createAutoFilesApi = (baseUrl: string, apiSecret: string) => {
    * @throws Error if the node fetch fails
    */
   const getNode = async (cid: string): Promise<ArrayBuffer> => {
-    const response = await authFetch(`${baseUrl}/nodes/${cid}`)
+    const response = await authFetch(`${baseUrl}/nodes/${encodeURIComponent(cid)}`)
     if (!response.ok) {
       throw new Error(`Error fetching node: ${response.status} ${response.statusText}`)
     }
@@ -117,12 +119,15 @@ export const createAutoFilesApi = (baseUrl: string, apiSecret: string) => {
       onProgress,
     }: { retriesPerFetch?: number; onProgress?: (progress: number) => void } = {},
   ): Promise<FetchedFile> => {
-    const response = await withRetries(() => authFetch(`${baseUrl}/files/${cid}/metadata`), {
-      retries: retriesPerFetch,
-      onRetry: (error, pendingRetries) => {
-        console.error(`Error fetching file header, pending retries: ${pendingRetries}`, error)
+    const response = await withRetries(
+      () => authFetch(`${baseUrl}/files/${encodeURIComponent(cid)}/metadata`),
+      {
+        retries: retriesPerFetch,
+        onRetry: (error, pendingRetries) => {
+          console.error(`Error fetching file header, pending retries: ${pendingRetries}`, error)
+        },
       },
-    })
+    )
     if (!response.ok) {
       throw new Error(`Error fetching file header: ${response.status} ${response.statusText}`)
     }
@@ -172,7 +177,7 @@ export const createAutoFilesApi = (baseUrl: string, apiSecret: string) => {
    * @throws Error if the file status check fails
    */
   const isFileCached = async (cid: string) => {
-    const response = await authFetch(`${baseUrl}/files/${cid}/status`)
+    const response = await authFetch(`${baseUrl}/files/${encodeURIComponent(cid)}/status`)
     if (!response.ok) {
       throw new Error(`Error checking file status: ${response.status} ${response.statusText}`)
     }
@@ -187,7 +192,7 @@ export const createAutoFilesApi = (baseUrl: string, apiSecret: string) => {
     options: { raw?: boolean } = {},
   ): Promise<Readable> => {
     const raw = options.raw ?? false
-    const response = await authFetch(`${baseUrl}/files/${cid}?raw=${raw}`)
+    const response = await authFetch(`${baseUrl}/files/${encodeURIComponent(cid)}?raw=${raw}`)
     if (!response.ok) {
       throw new Error(`Error fetching file from cache: ${response.status} ${response.statusText}`)
     }
@@ -235,7 +240,7 @@ export const createAutoFilesApi = (baseUrl: string, apiSecret: string) => {
    * @throws Error if the ban operation fails
    */
   const banFile = async (cid: string): Promise<void> => {
-    const response = await authFetch(`${baseUrl}/moderation/${cid}/ban`, {
+    const response = await authFetch(`${baseUrl}/moderation/${encodeURIComponent(cid)}/ban`, {
       method: 'POST',
     })
 
@@ -256,7 +261,7 @@ export const createAutoFilesApi = (baseUrl: string, apiSecret: string) => {
    * @throws Error if the unban operation fails
    */
   const unbanFile = async (cid: string): Promise<void> => {
-    const response = await authFetch(`${baseUrl}/moderation/${cid}/unban`, {
+    const response = await authFetch(`${baseUrl}/moderation/${encodeURIComponent(cid)}/unban`, {
       method: 'POST',
     })
 
@@ -295,7 +300,7 @@ export const createAutoFilesApi = (baseUrl: string, apiSecret: string) => {
    * @throws Error if the status check fails
    */
   const isFileBanned = async (cid: string): Promise<boolean> => {
-    const response = await authFetch(`${baseUrl}/moderation/${cid}/status`)
+    const response = await authFetch(`${baseUrl}/moderation/${encodeURIComponent(cid)}/status`)
 
     if (!response.ok) {
       throw new Error(`Error checking file ban status: ${response.status} ${response.statusText}`)
