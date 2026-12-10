@@ -176,20 +176,72 @@ describe('getNode', () => {
   })
 })
 
-describe('unbanFile', () => {
+describe('CID path segments', () => {
   const api = createAutoFilesApi(BASE_URL, 'test-secret')
 
   afterEach(() => {
     jest.restoreAllMocks()
   })
 
-  it('keeps a CID with path characters in its own path segment', async () => {
-    const fetchMock = jest
-      .spyOn(global, 'fetch')
-      .mockResolvedValueOnce(new Response(JSON.stringify({ success: true })))
+  const mockGatewayResponses = () =>
+    jest.spyOn(global, 'fetch').mockImplementation(async (input) =>
+      // Matched on the whole URL: an unencoded `#` would move `/partial` into the
+      // fragment, and a chunk request that never gets a 204 would read forever
+      String(input).includes('/partial')
+        ? new Response(null, { status: 204 })
+        : new Response(
+            JSON.stringify({
+              isCached: true,
+              isBanned: false,
+              success: true,
+              size: '0',
+              Links: [],
+            }),
+          ),
+    )
 
-    await api.unbanFile(`${CID}/ban?`)
+  // Between them, these send every request that has a CID in its path
+  const calls: [string, (cid: string) => Promise<unknown>, (cidPath: string) => string[]][] = [
+    ['getFile', (cid) => api.getFile(cid), (p) => [`/files/${p}/status`, `/files/${p}?raw=true`]],
+    [
+      'getChunkedFile',
+      (cid) => api.getChunkedFile(cid).then((file) => readAll(file.data)),
+      (p) => [`/files/${p}/metadata`, `/files/${p}/partial?chunk=0`],
+    ],
+    ['getNode', (cid) => api.getNode(cid), (p) => [`/nodes/${p}`]],
+    ['banFile', (cid) => api.banFile(cid), (p) => [`/moderation/${p}/ban`]],
+    ['unbanFile', (cid) => api.unbanFile(cid), (p) => [`/moderation/${p}/unban`]],
+    ['isFileBanned', (cid) => api.isFileBanned(cid), (p) => [`/moderation/${p}/status`]],
+  ]
 
-    expect(String(fetchMock.mock.calls[0][0])).toBe(`${BASE_URL}/moderation/${CID}%2Fban%3F/unban`)
+  describe.each(calls)('%s', (_, call, requests) => {
+    it.each([
+      ['x/y?z#', 'x%2Fy%3Fz%23'],
+      [`${CID}\n`, CID],
+    ])('sends %j as %s', async (cid, cidPath) => {
+      const fetchMock = mockGatewayResponses()
+
+      await call(cid)
+
+      expect(fetchMock.mock.calls.map(([input]) => String(input))).toEqual(
+        requests(cidPath).map((path) => `${BASE_URL}${path}`),
+      )
+    })
+
+    it.each(['', '.', '..', ' .. '])('rejects %j without sending a request', async (cid) => {
+      const fetchMock = mockGatewayResponses()
+
+      await expect(call(cid)).rejects.toThrow('Invalid CID')
+      expect(fetchMock).not.toHaveBeenCalled()
+    })
+  })
+
+  it('fails on a CID that cannot be encoded without retrying', async () => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {})
+    const fetchMock = mockGatewayResponses()
+
+    await expect(api.getChunkedFile('\uD800')).rejects.toThrow(URIError)
+    expect(consoleError).not.toHaveBeenCalled()
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })
