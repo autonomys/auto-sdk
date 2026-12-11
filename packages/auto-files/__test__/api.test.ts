@@ -183,11 +183,15 @@ describe('CID path segments', () => {
     jest.restoreAllMocks()
   })
 
-  const mockGatewayResponses = () =>
-    jest.spyOn(global, 'fetch').mockImplementation(async (input) =>
-      // Matched on the whole URL: an unencoded `#` would move `/partial` into the
-      // fragment, and a chunk request that never gets a 204 would read forever
-      String(input).includes('/partial')
+  const mockGatewayResponses = () => {
+    let requests = 0
+    return jest.spyOn(global, 'fetch').mockImplementation(async (input) => {
+      // No call here sends more than two requests, so a chunk loop that never gets its
+      // 204 fails on the third instead of reading forever
+      if (++requests > 2) {
+        throw new Error(`Unexpected request: ${String(input)}`)
+      }
+      return String(input).includes('/partial')
         ? new Response(null, { status: 204 })
         : new Response(
             JSON.stringify({
@@ -197,15 +201,16 @@ describe('CID path segments', () => {
               size: '0',
               Links: [],
             }),
-          ),
-    )
+          )
+    })
+  }
 
   // Between them, these send every request that has a CID in its path
   const calls: [string, (cid: string) => Promise<unknown>, (cidPath: string) => string[]][] = [
     ['getFile', (cid) => api.getFile(cid), (p) => [`/files/${p}/status`, `/files/${p}?raw=true`]],
     [
       'getChunkedFile',
-      (cid) => api.getChunkedFile(cid).then((file) => readAll(file.data)),
+      (cid) => api.getChunkedFile(cid, { retriesPerFetch: 0 }).then((file) => readAll(file.data)),
       (p) => [`/files/${p}/metadata`, `/files/${p}/partial?chunk=0`],
     ],
     ['getNode', (cid) => api.getNode(cid), (p) => [`/nodes/${p}`]],
