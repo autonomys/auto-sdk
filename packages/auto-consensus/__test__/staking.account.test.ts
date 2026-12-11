@@ -88,4 +88,15 @@ describe('staking account filter', () => {
 
     await expect(deposits(api, operatorId)).resolves.toHaveLength(2)
   })
+
+  test.each([
+    ['deposits', deposits],
+    ['withdrawals', withdrawals],
+  ])('%s rejects an empty account', async (storage, query) => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {})
+    const api = apiWithEntries(storage, [])
+
+    await expect(query(api, operatorId, '')).rejects.toThrow(/Invalid empty address/)
+    consoleError.mockRestore()
+  })
 })

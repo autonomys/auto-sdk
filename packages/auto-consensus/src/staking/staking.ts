@@ -53,7 +53,7 @@ export const deposits = async (
   account: string | undefined = undefined,
 ) => {
   try {
-    if (account) {
+    if (account !== undefined) {
       const accountAddress = address(account)
       const _deposits = await api.query.domains.deposits.entries(parseString(operatorId))
       return _deposits
@@ -78,7 +78,7 @@ export const withdrawals = async (
   account: string | undefined = undefined,
 ) => {
   try {
-    if (account) {
+    if (account !== undefined) {
       const accountAddress = address(account)
       const _withdrawals = await api.query.domains.withdrawals.entries(parseString(operatorId))
       return _withdrawals
