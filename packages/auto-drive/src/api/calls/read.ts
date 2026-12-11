@@ -4,6 +4,7 @@ import { ObjectInformation, ObjectSearchResult, ObjectSummary, Scope } from '../
 import { AccountInfo } from '../models/user'
 import { AutoDriveApiHandler } from '../types'
 import { toApiError } from './errors'
+import { cidPathSegment } from './path'
 
 /**
  * Retrieves the root objects based on the specified scope.
@@ -122,7 +123,7 @@ export const getObject = async (
   api: AutoDriveApiHandler,
   query: ArgsWithoutPagination<{ cid: string }>,
 ): Promise<ObjectInformation> => {
-  const response = await api.sendAPIRequest(`/objects/${query.cid}`, {
+  const response = await api.sendAPIRequest(`/objects/${cidPathSegment(query.cid)}`, {
     method: 'GET',
   })
 
@@ -147,7 +148,7 @@ export const getObjectSummary = async (
   api: AutoDriveApiHandler,
   query: ArgsWithoutPagination<{ cid: string }>,
 ): Promise<ObjectSummary> => {
-  const response = await api.sendAPIRequest(`/objects/${query.cid}/summary`, {
+  const response = await api.sendAPIRequest(`/objects/${cidPathSegment(query.cid)}/summary`, {
     method: 'GET',
   })
 
@@ -174,7 +175,7 @@ export const getObjectUploadStatus = async (
   api: AutoDriveApiHandler,
   query: ArgsWithoutPagination<{ cid: string }>,
 ): Promise<ObjectInformation['uploadState']> => {
-  const response = await api.sendAPIRequest(`/objects/${query.cid}/status`, {
+  const response = await api.sendAPIRequest(`/objects/${cidPathSegment(query.cid)}/status`, {
     method: 'GET',
   })
 
@@ -225,7 +226,7 @@ export const getObjectMetadata = async (
   api: AutoDriveApiHandler,
   query: ArgsWithoutPagination<{ cid: string }>,
 ): Promise<ObjectInformation['metadata']> => {
-  const response = await api.sendAPIRequest(`/objects/${query.cid}/metadata`, {
+  const response = await api.sendAPIRequest(`/objects/${cidPathSegment(query.cid)}/metadata`, {
     method: 'GET',
   })
 
