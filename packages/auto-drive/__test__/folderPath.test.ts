@@ -44,6 +44,29 @@ const createFolderWithLinks = (name: string) => {
 // A socket is created with a path only on POSIX; on Windows `listen` creates a named pipe.
 const itWithSockets = process.platform === 'win32' ? it.skip : it
 
+// Runs `test` on a copy of `site` named `name` with a socket in it. The copy goes in
+// its own short temp dir: a socket path is limited to 104 bytes on macOS, and the
+// default TMPDIR there is already long.
+const withSocketFolder = async (name: string, test: (folder: string) => Promise<void>) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 's'))
+  const folder = path.join(dir, name)
+  fs.cpSync(site, folder, { recursive: true })
+  const socketPath = path.join(folder, 'sock')
+  const server = net.createServer()
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(socketPath, resolve)
+  })
+
+  try {
+    expect(fs.lstatSync(socketPath).isSocket()).toBe(true)
+    await test(folder)
+  } finally {
+    await new Promise((resolve) => server.close(resolve))
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+}
+
 const sorted = (files: string[]) => [...files].sort()
 
 describe('getFiles', () => {
@@ -71,21 +94,14 @@ describe('getFiles', () => {
   })
 
   itWithSockets('skips sockets inside the folder', async () => {
-    const folder = path.join(tmp, 'projects', 'with-socket')
-    fs.cpSync(site, folder, { recursive: true })
-    const server = net.createServer()
-    await new Promise<void>((resolve) => server.listen(path.join(folder, 'daemon.ipc'), resolve))
-
-    try {
+    await withSocketFolder('with-socket', async (folder) => {
       const files = await fsUtils.getFiles(folder)
 
       expect(sorted(files)).toEqual([
         path.join(folder, 'css', 'main.css'),
         path.join(folder, 'index.html'),
       ])
-    } finally {
-      await new Promise((resolve) => server.close(resolve))
-    }
+    })
   })
 })
 
@@ -194,19 +210,12 @@ describe('uploadFolderFromFolderPath', () => {
   })
 
   itWithSockets('does not upload sockets inside the folder', async () => {
-    const folder = path.join(tmp, 'projects', 'upload-socket')
-    fs.cpSync(site, folder, { recursive: true })
-    const server = net.createServer()
-    await new Promise<void>((resolve) => server.listen(path.join(folder, 'daemon.ipc'), resolve))
-
-    try {
+    await withSocketFolder('upload-socket', async (folder) => {
       const { fileTree, paths } = await upload(folder)
 
       expect(sorted(paths)).toEqual(['upload-socket/css/main.css', 'upload-socket/index.html'])
-      expect(namesAndIds(fileTree)).not.toContain('daemon.ipc')
-    } finally {
-      await new Promise((resolve) => server.close(resolve))
-    }
+      expect(namesAndIds(fileTree)).not.toContain('sock')
+    })
   })
 
   it('uses the same relative keys for the files map of an encrypted upload', async () => {
