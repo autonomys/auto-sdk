@@ -1,6 +1,6 @@
 // file: src/staking/staking.ts
 
-import { Api, signingKey as signingKeyFn } from '@autonomys/auto-utils'
+import { address, Api, signingKey as signingKeyFn } from '@autonomys/auto-utils'
 import type {
   NominateOperatorParams,
   RegisterOperatorParams,
@@ -54,8 +54,11 @@ export const deposits = async (
 ) => {
   try {
     if (account) {
+      const accountAddress = address(account)
       const _deposits = await api.query.domains.deposits.entries(parseString(operatorId))
-      return _deposits.map((o) => parseDeposit(o)).filter((deposit) => deposit.account === account)
+      return _deposits
+        .map((o) => parseDeposit(o))
+        .filter((deposit) => address(deposit.account) === accountAddress)
     } else {
       const _deposits = await api.query.domains.deposits.entries(parseString(operatorId))
       return _deposits.map((o) => parseDeposit(o))
@@ -76,10 +79,11 @@ export const withdrawals = async (
 ) => {
   try {
     if (account) {
+      const accountAddress = address(account)
       const _withdrawals = await api.query.domains.withdrawals.entries(parseString(operatorId))
       return _withdrawals
         .map((o) => parseWithdrawal(o))
-        .filter((withdrawal) => withdrawal.account === account)
+        .filter((withdrawal) => address(withdrawal.account) === accountAddress)
     } else {
       const _withdrawals = await api.query.domains.withdrawals.entries(parseString(operatorId))
       return _withdrawals.map((o) => parseWithdrawal(o))
