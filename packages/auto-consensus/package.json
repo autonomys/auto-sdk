@@ -17,7 +17,6 @@
   "scripts": {
     "build": "tsc",
     "clean": "rm -rf dist",
-    "test": "jest --testPathIgnorePatterns '/__test__/(account|balances|info|staking|transfer)\\.test\\.ts$'",
     "test-local": "jest -i"
   },
   "files": [
