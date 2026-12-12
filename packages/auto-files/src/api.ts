@@ -23,6 +23,23 @@ type GatewayNode = {
 }
 
 /**
+ * Returns a CID ready to put in a URL path: trimmed, so a CID read with a trailing
+ * newline still names its file, and encoded, so `/`, `?` and `#` stay in its segment
+ * @param cid - The CID to put in the path
+ * @returns The encoded CID
+ * @throws Error if the CID is empty, `.` or `..`, which encoding leaves as they are and
+ * the URL parser would resolve to another route
+ */
+const cidPathSegment = (cid: string): string => {
+  const trimmed = cid.trim()
+  if (trimmed === '' || trimmed === '.' || trimmed === '..') {
+    throw new Error(`Invalid CID: ${JSON.stringify(cid)}`)
+  }
+
+  return encodeURIComponent(trimmed)
+}
+
+/**
  * Creates an API client for interacting with the Auto Files service
  * @param baseUrl - The base URL of the Auto Files API
  * @param apiSecret - The API secret key for authentication
@@ -51,7 +68,9 @@ export const createAutoFilesApi = (baseUrl: string, apiSecret: string) => {
    * @throws Error if the chunk fetch fails
    */
   const getChunk = async (cid: string, chunk: number): Promise<ArrayBuffer | null> => {
-    const response = await authFetch(`${baseUrl}/files/${cid}/partial?chunk=${chunk}`)
+    const response = await authFetch(
+      `${baseUrl}/files/${cidPathSegment(cid)}/partial?chunk=${chunk}`,
+    )
     if (!response.ok) {
       throw new Error(`Error fetching chunk: ${response.status} ${response.statusText}`)
     }
@@ -76,7 +95,7 @@ export const createAutoFilesApi = (baseUrl: string, apiSecret: string) => {
    * @throws Error if the node fetch fails
    */
   const getNode = async (cid: string): Promise<ArrayBuffer> => {
-    const response = await authFetch(`${baseUrl}/nodes/${cid}`)
+    const response = await authFetch(`${baseUrl}/nodes/${cidPathSegment(cid)}`)
     if (!response.ok) {
       throw new Error(`Error fetching node: ${response.status} ${response.statusText}`)
     }
@@ -117,7 +136,8 @@ export const createAutoFilesApi = (baseUrl: string, apiSecret: string) => {
       onProgress,
     }: { retriesPerFetch?: number; onProgress?: (progress: number) => void } = {},
   ): Promise<FetchedFile> => {
-    const response = await withRetries(() => authFetch(`${baseUrl}/files/${cid}/metadata`), {
+    const cidPath = cidPathSegment(cid)
+    const response = await withRetries(() => authFetch(`${baseUrl}/files/${cidPath}/metadata`), {
       retries: retriesPerFetch,
       onRetry: (error, pendingRetries) => {
         console.error(`Error fetching file header, pending retries: ${pendingRetries}`, error)
@@ -172,7 +192,7 @@ export const createAutoFilesApi = (baseUrl: string, apiSecret: string) => {
    * @throws Error if the file status check fails
    */
   const isFileCached = async (cid: string) => {
-    const response = await authFetch(`${baseUrl}/files/${cid}/status`)
+    const response = await authFetch(`${baseUrl}/files/${cidPathSegment(cid)}/status`)
     if (!response.ok) {
       throw new Error(`Error checking file status: ${response.status} ${response.statusText}`)
     }
@@ -187,7 +207,7 @@ export const createAutoFilesApi = (baseUrl: string, apiSecret: string) => {
     options: { raw?: boolean } = {},
   ): Promise<Readable> => {
     const raw = options.raw ?? false
-    const response = await authFetch(`${baseUrl}/files/${cid}?raw=${raw}`)
+    const response = await authFetch(`${baseUrl}/files/${cidPathSegment(cid)}?raw=${raw}`)
     if (!response.ok) {
       throw new Error(`Error fetching file from cache: ${response.status} ${response.statusText}`)
     }
@@ -235,7 +255,7 @@ export const createAutoFilesApi = (baseUrl: string, apiSecret: string) => {
    * @throws Error if the ban operation fails
    */
   const banFile = async (cid: string): Promise<void> => {
-    const response = await authFetch(`${baseUrl}/moderation/${cid}/ban`, {
+    const response = await authFetch(`${baseUrl}/moderation/${cidPathSegment(cid)}/ban`, {
       method: 'POST',
     })
 
@@ -256,7 +276,7 @@ export const createAutoFilesApi = (baseUrl: string, apiSecret: string) => {
    * @throws Error if the unban operation fails
    */
   const unbanFile = async (cid: string): Promise<void> => {
-    const response = await authFetch(`${baseUrl}/moderation/${cid}/unban`, {
+    const response = await authFetch(`${baseUrl}/moderation/${cidPathSegment(cid)}/unban`, {
       method: 'POST',
     })
 
@@ -295,7 +315,7 @@ export const createAutoFilesApi = (baseUrl: string, apiSecret: string) => {
    * @throws Error if the status check fails
    */
   const isFileBanned = async (cid: string): Promise<boolean> => {
-    const response = await authFetch(`${baseUrl}/moderation/${cid}/status`)
+    const response = await authFetch(`${baseUrl}/moderation/${cidPathSegment(cid)}/status`)
 
     if (!response.ok) {
       throw new Error(`Error checking file ban status: ${response.status} ${response.statusText}`)
