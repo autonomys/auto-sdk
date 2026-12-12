@@ -9,11 +9,8 @@ import {
   OperatorDetails,
   OperatorPartialStatus,
   RawDeposit,
-  RawDepositHeader,
   RawOperatorDetails,
-  RawOperatorId,
   RawWithdrawal,
-  RawWithdrawalHeader,
   StringNumberOrBigInt,
   Withdrawal,
   WithdrawalInShares,
@@ -79,9 +76,8 @@ export const parseBlockTransfers = (block: SignedBlock): Extrinsic[] => {
 }
 
 export const parseDomain = (domain: [StorageKey<AnyTuple>, Codec]): DomainRegistry => {
-  const header = domain[0].toHuman() as [string]
   return {
-    domainId: header[0],
+    domainId: domain[0].args[0].toString(),
     ...(domain[1].toJSON() as Omit<DomainRegistry, 'domainId'>),
   } as DomainRegistry
 }
@@ -105,13 +101,13 @@ export const parseOperatorDetails = (operatorDetails: Codec): OperatorDetails =>
 
 export const parseOperator = (operator: [StorageKey<AnyTuple>, Codec]): Operator => {
   return {
-    operatorId: BigInt((operator[0].toHuman() as RawOperatorId)[0]),
+    operatorId: BigInt(operator[0].args[0].toString()),
     operatorDetails: parseOperatorDetails(operator[1]),
   }
 }
 
 export const parseDeposit = (deposit: [StorageKey<AnyTuple>, Codec]): Deposit => {
-  const header = deposit[0].toHuman() as RawDepositHeader
+  const [operatorId, account] = deposit[0].args
   const parsedDeposit = deposit[1].toJSON() as RawDeposit
   const pending =
     parsedDeposit.pending !== null
@@ -123,8 +119,8 @@ export const parseDeposit = (deposit: [StorageKey<AnyTuple>, Codec]): Deposit =>
         }
       : null
   return {
-    operatorId: parseInt(header[0]),
-    account: header[1],
+    operatorId: parseInt(operatorId.toString()),
+    account: account.toString(),
     shares: BigInt(parsedDeposit.known.shares.toString()),
     storageFeeDeposit: BigInt(parsedDeposit.known.storageFeeDeposit.toString()),
     known: {
@@ -145,11 +141,11 @@ export const parseWithdrawalInShares = (
 })
 
 export const parseWithdrawal = (withdrawal: [StorageKey<AnyTuple>, Codec]): Withdrawal => {
-  const header = withdrawal[0].toHuman() as RawWithdrawalHeader
+  const [operatorId, account] = withdrawal[0].args
   const parsedWithdrawal = withdrawal[1].toJSON() as RawWithdrawal
   return {
-    operatorId: parseInt(header[0]),
-    account: header[1],
+    operatorId: parseInt(operatorId.toString()),
+    account: account.toString(),
     totalWithdrawalAmount: BigInt(parsedWithdrawal.totalWithdrawalAmount),
     withdrawalInShares:
       parsedWithdrawal.withdrawalInShares !== null

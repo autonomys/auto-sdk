@@ -107,7 +107,7 @@ export async function domainStakingSummary(
       return _domainStakingSummary.map(
         (domain) =>
           ({
-            domainId: (domain[0].toHuman() as string[])[0],
+            domainId: domain[0].args[0].toString(),
             ...(domain[1].toJSON() as Omit<DomainStakingSummary, 'domainId'>),
           }) as DomainStakingSummary,
       )
@@ -150,7 +150,7 @@ export const latestConfirmedDomainBlock = async (api: Api): Promise<ConfirmedDom
   try {
     const _latestConfirmedDomainBlock = await api.query.domains.latestConfirmedDomainBlock.entries()
     return _latestConfirmedDomainBlock.map((domainBlock) => ({
-      id: parseInt((domainBlock[0].toHuman() as string[])[0]),
+      id: parseInt(domainBlock[0].args[0].toString()),
       ...(domainBlock[1].toJSON() as Omit<ConfirmedDomainBlock, 'id'>),
     }))
   } catch (error) {
