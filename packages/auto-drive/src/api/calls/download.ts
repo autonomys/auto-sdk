@@ -2,6 +2,7 @@ import { ArgsWithoutPagination } from '../../utils/types'
 import { AsyncDownload, DownloadStatus } from '../models/asyncDownloads'
 import { AutoDriveApiHandler } from '../types'
 import { toApiError } from './errors'
+import { cidPathSegment, idPathSegment } from './path'
 
 export const downloadObject = async (
   api: AutoDriveApiHandler,
@@ -10,7 +11,7 @@ export const downloadObject = async (
   const ignoreBackendEncoding = query.ignoreBackendEncoding ?? true
 
   const response = await api.sendDownloadRequest(
-    `/downloads/${query.cid}?ignoreEncoding=${ignoreBackendEncoding}`,
+    `/downloads/${cidPathSegment(query.cid)}?ignoreEncoding=${ignoreBackendEncoding}`,
     {
       method: 'GET',
     },
@@ -31,7 +32,7 @@ export const createAsyncDownload = async (
   api: AutoDriveApiHandler,
   cid: string,
 ): Promise<AsyncDownload> => {
-  const response = await api.sendDownloadRequest(`/downloads/async/${cid}`, {
+  const response = await api.sendDownloadRequest(`/downloads/async/${cidPathSegment(cid)}`, {
     method: 'POST',
   })
 
@@ -46,7 +47,7 @@ export const getAsyncDownload = async (
   api: AutoDriveApiHandler,
   downloadId: string,
 ): Promise<AsyncDownload> => {
-  const response = await api.sendDownloadRequest(`/downloads/async/${downloadId}`, {
+  const response = await api.sendDownloadRequest(`/downloads/async/${idPathSegment(downloadId)}`, {
     method: 'GET',
   })
 
@@ -73,23 +74,26 @@ export const dismissAsyncDownload = async (
   api: AutoDriveApiHandler,
   downloadId: string,
 ): Promise<void> => {
-  const response = await api.sendDownloadRequest(`/downloads/async/${downloadId}/dismiss`, {
-    method: 'POST',
-  })
+  const response = await api.sendDownloadRequest(
+    `/downloads/async/${idPathSegment(downloadId)}/dismiss`,
+    {
+      method: 'POST',
+    },
+  )
 
   if (!response.ok) {
     throw await toApiError(response, 'Failed to dismiss async download')
   }
 }
 export const publicDownloadUrl = (api: AutoDriveApiHandler, cid: string): string => {
-  return `${api.baseUrl}/objects/${cid}/public`
+  return `${api.baseUrl}/objects/${idPathSegment(cid)}/public`
 }
 
 export const downloadStatus = async (
   api: AutoDriveApiHandler,
   cid: string,
 ): Promise<{ status: DownloadStatus }> => {
-  const response = await api.sendDownloadRequest(`/downloads/${cid}/status`, {
+  const response = await api.sendDownloadRequest(`/downloads/${cidPathSegment(cid)}/status`, {
     method: 'GET',
   })
 
