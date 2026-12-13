@@ -79,6 +79,18 @@ export const setupChains = async () => {
 }
 
 /**
+ * Setup only the consensus chain, for suites that never use the domain API
+ */
+export const setupConsensusChain = async () => {
+  console.log('Waiting for consensus chain...')
+  await waitForChainReady(TEST_CONFIG.endpoints.consensus)
+
+  const api = await createConnection(TEST_CONFIG.endpoints.consensus)
+
+  return { consensus: api }
+}
+
+/**
  * Cleanup chains. Accepts undefined so afterAll does not mask a beforeAll setup failure.
  */
 export const cleanupChains = async (apis?: { consensus?: ApiPromise; domain?: ApiPromise }) => {

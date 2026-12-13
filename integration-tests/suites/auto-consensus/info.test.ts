@@ -1,11 +1,11 @@
 import { blockHash, blockNumber, networkTimestamp } from '@autonomys/auto-consensus'
-import { cleanupChains, setupChains } from '../../helpers'
+import { cleanupChains, setupConsensusChain } from '../../helpers'
 
 describe('Auto Consensus Chain Info', () => {
-  let apis: Awaited<ReturnType<typeof setupChains>>
+  let apis: Awaited<ReturnType<typeof setupConsensusChain>>
 
   beforeAll(async () => {
-    apis = await setupChains()
+    apis = await setupConsensusChain()
   }, 300000)
 
   afterAll(async () => {
