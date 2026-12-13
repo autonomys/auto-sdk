@@ -79,11 +79,11 @@ export const setupChains = async () => {
 }
 
 /**
- * Cleanup chains
+ * Cleanup chains. Accepts undefined so afterAll does not mask a beforeAll setup failure.
  */
-export const cleanupChains = async (apis: { consensus?: ApiPromise; domain?: ApiPromise }) => {
-  if (apis.consensus) await apis.consensus.disconnect()
-  if (apis.domain) await apis.domain.disconnect()
+export const cleanupChains = async (apis?: { consensus?: ApiPromise; domain?: ApiPromise }) => {
+  if (apis?.consensus) await apis.consensus.disconnect()
+  if (apis?.domain) await apis.domain.disconnect()
 }
 
 /**
