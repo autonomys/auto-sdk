@@ -1,6 +1,12 @@
 import { account, balance, events, totalIssuance, transfer } from '@autonomys/auto-consensus'
 import { address, generateWallet, getNetworkRpcUrls, signAndSendTx } from '@autonomys/auto-utils'
-import { TEST_CONFIG, cleanupChains, setupChains, setupWallets, waitForBlocks } from '../../helpers'
+import {
+  TEST_CONFIG,
+  cleanupChains,
+  setupConsensusChain,
+  setupWallets,
+  waitForBlocks,
+} from '../../helpers'
 
 const TRANSFER_AMOUNT = 1_000_000_000_000_000_000n
 
@@ -13,11 +19,11 @@ const testOnLocalhostRpc = getNetworkRpcUrls(TEST_CONFIG.network).includes(
   : test.skip
 
 describe('Auto Consensus Balances & Transfers', () => {
-  let apis: Awaited<ReturnType<typeof setupChains>>
+  let apis: Awaited<ReturnType<typeof setupConsensusChain>>
   let wallets: Awaited<ReturnType<typeof setupWallets>>
 
   beforeAll(async () => {
-    apis = await setupChains()
+    apis = await setupConsensusChain()
     wallets = await setupWallets(apis.consensus)
   }, 300000)
 
