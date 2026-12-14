@@ -249,4 +249,15 @@ describe('CID path segments', () => {
     expect(consoleError).not.toHaveBeenCalled()
     expect(fetchMock).not.toHaveBeenCalled()
   })
+
+  it('sends a CID object as its string form', async () => {
+    const cid = cidOfNode(createFileChunkIpldNode(Buffer.from('data')))
+    const fetchMock = mockGatewayResponses()
+
+    await api.isFileBanned(cid as unknown as string)
+
+    expect(fetchMock.mock.calls.map(([input]) => String(input))).toEqual([
+      `${BASE_URL}/moderation/${cidToString(cid)}/status`,
+    ])
+  })
 })

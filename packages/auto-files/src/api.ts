@@ -23,15 +23,18 @@ type GatewayNode = {
 }
 
 /**
- * Returns a CID ready to put in a URL path: trimmed, so a CID read with a trailing
- * newline still names its file, and encoded, so `/`, `?` and `#` stay in its segment
+ * Returns a CID ready to put in a URL path: stringified as a template literal would, so a
+ * `CID` object still works, trimmed, so a CID read with a trailing newline still names its
+ * file, and encoded, so `/`, `?` and `#` stay in its segment. There is no format check,
+ * since the gateway accepts any CID multiformats parses, CIDv0 and uppercase included.
  * @param cid - The CID to put in the path
  * @returns The encoded CID
  * @throws Error if the CID is empty, `.` or `..`, which encoding leaves as they are and
  * the URL parser would resolve to another route
+ * @throws URIError if the CID contains a lone surrogate
  */
 const cidPathSegment = (cid: string): string => {
-  const trimmed = cid.trim()
+  const trimmed = String(cid).trim()
   if (trimmed === '' || trimmed === '.' || trimmed === '..') {
     throw new Error(`Invalid CID: ${JSON.stringify(cid)}`)
   }
@@ -62,15 +65,13 @@ export const createAutoFilesApi = (baseUrl: string, apiSecret: string) => {
 
   /**
    * Fetches a specific chunk of a file from the API
-   * @param cid - The content identifier of the file
+   * @param cidPath - The file's CID as `cidPathSegment` returns it
    * @param chunk - The chunk number to fetch
    * @returns A Promise that resolves to the chunk data as ArrayBuffer, or null if chunk doesn't exist
    * @throws Error if the chunk fetch fails
    */
-  const getChunk = async (cid: string, chunk: number): Promise<ArrayBuffer | null> => {
-    const response = await authFetch(
-      `${baseUrl}/files/${cidPathSegment(cid)}/partial?chunk=${chunk}`,
-    )
+  const getChunk = async (cidPath: string, chunk: number): Promise<ArrayBuffer | null> => {
+    const response = await authFetch(`${baseUrl}/files/${cidPath}/partial?chunk=${chunk}`)
     if (!response.ok) {
       throw new Error(`Error fetching chunk: ${response.status} ${response.statusText}`)
     }
@@ -163,7 +164,7 @@ export const createAutoFilesApi = (baseUrl: string, apiSecret: string) => {
         async read() {
           try {
             const index = i++
-            const chunk = await withRetries(() => getChunk(cid, index), {
+            const chunk = await withRetries(() => getChunk(cidPath, index), {
               retries: retriesPerFetch,
             })
             this.push(chunk ? Buffer.from(chunk) : null)
