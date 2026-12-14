@@ -120,6 +120,12 @@ describe('Auto Consensus Staking Lifecycle', () => {
     logStep('Waiting for operator registration to finalize')
     const newlyRegistered = await waitForOperatorBySigningKey(signingKeyHex)
     expect(newlyRegistered.operatorDetails.currentTotalStake).toEqual(STAKE_AFTER_REGISTRATION)
+    expect(newlyRegistered.operatorDetails.totalStorageFeeDeposit).toEqual(
+      INITIAL_STAKE - STAKE_AFTER_REGISTRATION,
+    )
+    expect(newlyRegistered.operatorDetails.currentDomainId).toEqual(BigInt(DOMAIN_ID))
+    expect(newlyRegistered.operatorDetails.minimumNominatorStake).toEqual(MINIMUM_NOMINATOR_STAKE)
+    expect(newlyRegistered.operatorDetails.nominationTax).toEqual(Number(NOMINATION_TAX))
 
     const operatorId = newlyRegistered.operatorId.toString()
 
