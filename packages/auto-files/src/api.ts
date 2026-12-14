@@ -49,6 +49,8 @@ const cidPathSegment = (cid: string): string => {
  * @returns An object containing methods to interact with the API
  */
 export const createAutoFilesApi = (baseUrl: string, apiSecret: string) => {
+  baseUrl = baseUrl.replace(/\/+$/, '')
+
   /**
    * Makes an authenticated fetch request to the API
    * @param url - The URL to fetch from

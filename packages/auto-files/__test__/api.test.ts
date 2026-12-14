@@ -47,6 +47,22 @@ const readAll = async (stream: Readable) => {
   return Buffer.concat(parts).toString()
 }
 
+describe('createAutoFilesApi', () => {
+  afterEach(() => {
+    jest.restoreAllMocks()
+  })
+
+  it('ignores trailing slashes on the base URL', async () => {
+    const fetchMock = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify({ isBanned: false })))
+
+    await createAutoFilesApi(`${BASE_URL}//`, 'test-secret').isFileBanned(CID)
+
+    expect(String(fetchMock.mock.calls[0][0])).toBe(`${BASE_URL}/moderation/${CID}/status`)
+  })
+})
+
 describe('getChunkedFile', () => {
   const api = createAutoFilesApi(BASE_URL, 'test-secret')
 
