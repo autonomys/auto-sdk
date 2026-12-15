@@ -108,10 +108,8 @@ export const createRpcServer = (params: CreateRpcServerParams = {}): RpcServer =
         }),
     ).catch(catchError)
 
-    if (messageId && response) {
+    if (response) {
       sendResponse(response, messageId)
-    } else if (response) {
-      sendResponse(response, undefined)
     }
   }
 
