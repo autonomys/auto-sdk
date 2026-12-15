@@ -2,7 +2,7 @@
 import http from 'http'
 import { connection } from 'websocket'
 import { z } from 'zod'
-import { createWsClient, createWsServer, defineUnvalidatedType } from '../../src'
+import { createRpcClient, createWsClient, createWsServer, defineUnvalidatedType } from '../../src'
 import { createApiDefinition } from '../../src/rpc/api/definition'
 import { RpcError } from '../../src/rpc/utils'
 import { createBaseHttpServer, TEST_PORT } from '../utils'
@@ -176,5 +176,31 @@ describe('rpc/definition', () => {
     const client = createHttpClient(`http://localhost:${TEST_PORT}/ws`)
     const result = await client.test({ name: 'test' })
     expect(result).toEqual({ name: 'test' })
+  })
+
+  describe('request id 0', () => {
+    const request = { jsonrpc: '2.0', method: 'test', params: { name: 'test' }, id: 0 }
+    const expectedResponse = { jsonrpc: '2.0', id: 0, result: { name: 'test' } }
+
+    it('should answer a ws request', async () => {
+      const rpcClient = createRpcClient({
+        endpoint: `ws://localhost:${TEST_PORT}`,
+        callbacks: {},
+        reconnectInterval: null,
+      })
+
+      expect(await rpcClient.send(request)).toEqual(expectedResponse)
+
+      rpcClient.close()
+    })
+
+    it('should answer an http request', async () => {
+      const response = await fetch(`http://localhost:${TEST_PORT}/ws`, {
+        method: 'POST',
+        body: JSON.stringify(request),
+      })
+
+      expect(await response.json()).toEqual(expectedResponse)
+    })
   })
 })
