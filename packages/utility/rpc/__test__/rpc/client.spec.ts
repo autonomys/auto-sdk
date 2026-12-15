@@ -100,3 +100,59 @@ describe('createRpcClient disconnect and close handling', () => {
     })
   })
 })
+
+describe('createRpcClient request ids', () => {
+  let socket: StubSocket
+  let rpcClient: ReturnType<typeof createRpcClient>
+
+  const flush = () => new Promise((resolve) => setImmediate(resolve))
+
+  const call = (method: string, params: unknown = {}) =>
+    rpcClient.send({ jsonrpc: '2.0', method, params })
+
+  const sentMessages = (): { id: number; method: string }[] =>
+    socket.send.mock.calls.map(([message]) => JSON.parse(message as string))
+
+  const replyWithMethodName = ({ id, method }: { id: number; method: string }) =>
+    socket.receive(JSON.stringify({ jsonrpc: '2.0', id, result: method }))
+
+  beforeEach(() => {
+    const { sockets } = installStubWebSocket()
+    rpcClient = createRpcClient({ endpoint: 'ws://localhost:9999', callbacks: {} })
+    socket = sockets[0]
+    socket.open()
+    jest.spyOn(Math, 'random').mockReturnValue(0.5)
+  })
+
+  afterEach(() => {
+    rpcClient.close()
+    jest.restoreAllMocks()
+  })
+
+  it('gives each pending call its own reply when replies arrive in reverse order', async () => {
+    const alpha = call('alpha')
+    const beta = call('beta')
+    await flush()
+
+    sentMessages().reverse().forEach(replyWithMethodName)
+
+    await expect(alpha).resolves.toMatchObject({ result: 'alpha' })
+    await expect(beta).resolves.toMatchObject({ result: 'beta' })
+  })
+
+  it('gives a call made while serializing another call its own reply', async () => {
+    let inner: ReturnType<typeof call> | undefined
+    const outer = call('outer', {
+      toJSON: () => {
+        inner = call('inner')
+        return {}
+      },
+    })
+    await flush()
+
+    sentMessages().forEach(replyWithMethodName)
+
+    await expect(outer).resolves.toMatchObject({ result: 'outer' })
+    await expect(inner).resolves.toMatchObject({ result: 'inner' })
+  })
+})
