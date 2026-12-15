@@ -50,9 +50,10 @@ export const createRpcClient = ({
     const messageWithID = { ...message, id }
 
     return new Promise<MessageResponse>((resolve, reject) => {
+      const data = JSON.stringify(messageWithID)
       const cb = (event: MessageResponse) => {
         try {
-          if (event.id === id) {
+          if (event?.id === id) {
             off(cb)
             resolve(event)
           }
@@ -62,7 +63,7 @@ export const createRpcClient = ({
       }
       on(cb)
 
-      ws.send(JSON.stringify(messageWithID)).catch((error) => {
+      ws.send(data).catch((error) => {
         off(cb)
         reject(error)
       })

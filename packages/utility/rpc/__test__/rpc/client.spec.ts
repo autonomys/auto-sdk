@@ -64,6 +64,36 @@ describe('createRpcClient disconnect and close handling', () => {
       rpcClient.close()
     })
 
+    it('rejects RPC promise and leaves no response listener when params cannot be serialized', async () => {
+      const rpcClient = createRpcClient({ endpoint: 'ws://localhost:9999', callbacks: {} })
+      sockets[0].open()
+
+      await expect(
+        rpcClient.send({ jsonrpc: '2.0', method: 'ping', id: 12, params: { value: BigInt(1) } }),
+      ).rejects.toThrow('BigInt')
+
+      const readId = jest.fn(() => 12)
+      jest
+        .spyOn(JSON, 'parse')
+        .mockReturnValueOnce(Object.defineProperty({}, 'id', { get: readId }))
+      sockets[0].receive('{}')
+
+      expect(readId).not.toHaveBeenCalled()
+      rpcClient.close()
+    })
+
+    it('ignores a null message while waiting for the response', async () => {
+      const rpcClient = createRpcClient({ endpoint: 'ws://localhost:9999', callbacks: {} })
+      sockets[0].open()
+
+      const responsePromise = rpcClient.send({ jsonrpc: '2.0', method: 'ping', id: 13, params: {} })
+      sockets[0].receive('null')
+      sockets[0].receive(JSON.stringify({ jsonrpc: '2.0', id: 13, result: 'pong' }))
+
+      await expect(responsePromise).resolves.toEqual({ jsonrpc: '2.0', id: 13, result: 'pong' })
+      rpcClient.close()
+    })
+
     it('rejects RPC promise and cleans up its response listener when ws.send fails', async () => {
       const rpcClient = createRpcClient({
         endpoint: 'ws://localhost:9999',
