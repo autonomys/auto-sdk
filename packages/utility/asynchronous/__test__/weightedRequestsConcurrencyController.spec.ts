@@ -17,6 +17,36 @@ const mockTimestampedRequest = async () => {
   })
 }
 
+const flushImmediates = () => new Promise<void>((resolve) => setImmediate(resolve))
+
+const trackJobs = (maxConcurrency: number, ensureOrder: boolean) => {
+  const controller = weightedRequestConcurrencyController(maxConcurrency, ensureOrder)
+  const started: string[] = []
+  let activeWeight = 0
+  let peakWeight = 0
+
+  const submit = (name: string, weight: number) => {
+    let release!: () => void
+    const released = new Promise<void>((resolve) => (release = resolve))
+    const done = controller(async () => {
+      started.push(name)
+      activeWeight += weight
+      peakWeight = Math.max(peakWeight, activeWeight)
+      await released
+      activeWeight -= weight
+    }, weight)
+
+    return {
+      finish: () => {
+        release()
+        return done
+      },
+    }
+  }
+
+  return { submit, started, getPeakWeight: () => peakWeight }
+}
+
 describe('MultirequestAsyncController', () => {
   it('should handle multiple requests resolving in order', async () => {
     const maxConcurrency = 2
@@ -90,5 +120,56 @@ describe('MultirequestAsyncController', () => {
     for (let i = 0; i < results.length - 1; i++) {
       expect(results[i]).toBeLessThanOrEqual(results[i + 1])
     }
+  })
+
+  it.each([false, true])(
+    'should not exceed max concurrency when a job is submitted right after another finishes (ensureOrder: %s)',
+    async (ensureOrder) => {
+      const { submit, started, getPeakWeight } = trackJobs(1, ensureOrder)
+      const first = submit('first', 1)
+      const second = submit('second', 1)
+
+      await first.finish()
+      const third = submit('third', 1)
+      await flushImmediates()
+      expect(started).toEqual(['first', 'second'])
+
+      await Promise.all([second.finish(), third.finish()])
+      expect(started).toEqual(['first', 'second', 'third'])
+      expect(getPeakWeight()).toBe(1)
+    },
+  )
+
+  it.each([
+    { ensureOrder: false, expectedStarted: ['a', 'b', 'c', 'd', 'f'] },
+    { ensureOrder: true, expectedStarted: ['a', 'b', 'c', 'd'] },
+  ])(
+    'should start every queued job that fits when a job finishes (ensureOrder: $ensureOrder)',
+    async ({ ensureOrder, expectedStarted }) => {
+      const { submit, started, getPeakWeight } = trackJobs(10, ensureOrder)
+      const a = submit('a', 6)
+      submit('b', 4)
+      submit('c', 2)
+      submit('d', 1)
+      submit('e', 8)
+      submit('f', 1)
+      expect(started).toEqual(['a', 'b'])
+
+      await a.finish()
+      await flushImmediates()
+      expect(started).toEqual(expectedStarted)
+      expect(getPeakWeight()).toBe(10)
+    },
+  )
+
+  it('should start a queued job before one submitted right after capacity is freed (using ensureOrder flag)', async () => {
+    const { submit, started } = trackJobs(2, true)
+    const first = submit('first', 2)
+    submit('second', 1)
+
+    await first.finish()
+    submit('third', 1)
+    await flushImmediates()
+    expect(started).toEqual(['first', 'second', 'third'])
   })
 })

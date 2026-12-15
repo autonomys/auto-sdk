@@ -39,11 +39,14 @@ export const weightedRequestConcurrencyController = (
     return queue.splice(index, 1).at(0)
   }
 
-  const manageJobFinalization = async (concurrency: number) => {
+  const manageJobFinalization = (concurrency: number) => {
     active -= concurrency
-    const executableTask = findExecutableTask()
-    if (executableTask) {
-      setImmediate(() => internalRunJob(executableTask.job, executableTask.concurrency))
+    // Start synchronously: if this is deferred, a job submitted in between can take the freed
+    // capacity or run ahead of the queue.
+    let executableTask = findExecutableTask()
+    while (executableTask) {
+      internalRunJob(executableTask.job, executableTask.concurrency)
+      executableTask = findExecutableTask()
     }
   }
 
