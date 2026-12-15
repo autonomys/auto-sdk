@@ -69,7 +69,7 @@ describe('createRpcClient disconnect and close handling', () => {
       sockets[0].open()
 
       await expect(
-        rpcClient.send({ jsonrpc: '2.0', method: 'ping', id: 12, params: { value: 1n } }),
+        rpcClient.send({ jsonrpc: '2.0', method: 'ping', id: 12, params: { value: BigInt(1) } }),
       ).rejects.toThrow('BigInt')
 
       const readId = jest.fn(() => 12)
