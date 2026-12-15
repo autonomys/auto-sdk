@@ -7,16 +7,7 @@ import {
 } from '@autonomys/auto-utils'
 import { deposits, withdrawals } from '../src/staking/staking'
 import { setup } from './helpers/setup'
-
-// Stand-in until operatorAccountKey from helpers/storageKey.ts (#915) is on main: same signature,
-// and it answers both toHuman() and args so it parses before and after #915.
-const operatorAccountKey = (method: string, operatorId: number, account: string) =>
-  ({
-    args: [operatorId, account].map((arg) => ({ toString: () => String(arg) })),
-    toHuman: () => [String(operatorId), account],
-  }) as unknown as StorageKey<AnyTuple>
-
-const jsonCodec = (json: unknown) => ({ toJSON: () => json }) as unknown as Codec
+import { jsonCodec, operatorAccountKey } from './helpers/storageKey'
 
 const apiWithEntries = (storage: string, entries: [StorageKey<AnyTuple>, Codec][]) =>
   ({
