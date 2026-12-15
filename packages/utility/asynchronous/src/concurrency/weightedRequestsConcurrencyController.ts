@@ -18,6 +18,7 @@ export const weightedRequestConcurrencyController = (
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const queue: ScheduleTask<any>[] = []
   let active = 0
+  let refillScheduled = false
 
   const enqueue = <T>(task: Job<T>, concurrency: number): Promise<T> => {
     return new Promise<T>((resolve, reject) => {
@@ -39,14 +40,22 @@ export const weightedRequestConcurrencyController = (
     return queue.splice(index, 1).at(0)
   }
 
-  const manageJobFinalization = (concurrency: number) => {
-    active -= concurrency
-    // Start synchronously: if this is deferred, a job submitted in between can take the freed
-    // capacity or run ahead of the queue.
+  const refill = () => {
+    refillScheduled = false
     let executableTask = findExecutableTask()
     while (executableTask) {
       internalRunJob(executableTask.job, executableTask.concurrency)
       executableTask = findExecutableTask()
+    }
+  }
+
+  const manageJobFinalization = (concurrency: number) => {
+    active -= concurrency
+    if (queue.length > 0 && !refillScheduled) {
+      // Deferred so that a chain of queued jobs can't starve the event loop. Until it runs, jobs
+      // stay queued and new ones join them, so none can take the freed capacity first.
+      refillScheduled = true
+      setImmediate(refill)
     }
   }
 
@@ -65,7 +74,7 @@ export const weightedRequestConcurrencyController = (
 
     const exceededMaxConcurrency = active + concurrency > maxConcurrency
     const shouldRespectOrder = ensureOrder && queue.length > 0
-    if (exceededMaxConcurrency || shouldRespectOrder) {
+    if (exceededMaxConcurrency || shouldRespectOrder || refillScheduled) {
       return enqueue(job, concurrency)
     }
 

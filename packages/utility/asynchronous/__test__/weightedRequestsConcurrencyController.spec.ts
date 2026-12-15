@@ -172,4 +172,24 @@ describe('MultirequestAsyncController', () => {
     await flushImmediates()
     expect(started).toEqual(['first', 'second', 'third'])
   })
+
+  it.each([false, true])(
+    'should let the event loop run between queued jobs (ensureOrder: %s)',
+    async (ensureOrder) => {
+      const controller = weightedRequestConcurrencyController(1, ensureOrder)
+      const maxRuns = 100
+      let runs = 0
+      let stopped = false
+      setImmediate(() => (stopped = true))
+
+      const resubmitUntilStopped = async () => {
+        runs++
+        if (!stopped && runs < maxRuns) void controller(resubmitUntilStopped, 1)
+      }
+      await controller(resubmitUntilStopped, 1)
+      await flushImmediates()
+
+      expect(runs).toBeLessThan(maxRuns)
+    },
+  )
 })
