@@ -44,7 +44,7 @@ const trackJobs = (maxConcurrency: number, ensureOrder: boolean) => {
     }
   }
 
-  return { submit, started, getPeakWeight: () => peakWeight }
+  return { controller, submit, started, getPeakWeight: () => peakWeight }
 }
 
 describe('MultirequestAsyncController', () => {
@@ -192,4 +192,39 @@ describe('MultirequestAsyncController', () => {
       expect(runs).toBeLessThan(maxRuns)
     },
   )
+
+  describe('when a job throws before returning a promise', () => {
+    const throwingJob = (): Promise<void> => {
+      throw new Error('Failed')
+    }
+
+    it('should reject and free its capacity if it started immediately', async () => {
+      const { controller } = trackJobs(1, false)
+
+      await expect(controller(throwingJob, 1)).rejects.toThrow('Failed')
+      await expect(controller(async () => 'ran', 1)).resolves.toBe('ran')
+    })
+
+    it('should reject and free its capacity if it was submitted at the limit', async () => {
+      const { controller, submit } = trackJobs(1, false)
+      const first = submit('first', 1)
+      const result = controller(throwingJob, 1)
+      await first.finish()
+
+      await expect(result).rejects.toThrow('Failed')
+      await expect(controller(async () => 'ran', 1)).resolves.toBe('ran')
+    })
+
+    it('should reject and free its capacity if it was submitted right after another job finished', async () => {
+      const { controller, submit } = trackJobs(2, true)
+      const first = submit('first', 2)
+      const second = submit('second', 1)
+      await first.finish()
+      const result = controller(throwingJob, 1)
+      await second.finish()
+
+      await expect(result).rejects.toThrow('Failed')
+      await expect(controller(async () => 'ran', 2)).resolves.toBe('ran')
+    })
+  })
 })
