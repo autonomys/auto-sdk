@@ -111,7 +111,6 @@ export type RawWithdrawal = {
   totalWithdrawalAmount: string
   withdrawals:
     | {
-        domainId: number
         unlockAtConfirmedDomainBlockNumber: number
         amountToUnlock: string
         storageFeeRefund: string
@@ -126,7 +125,6 @@ export type RawWithdrawal = {
 }
 
 export type WithdrawalUnlock = {
-  domainId: number
   unlockAtConfirmedDomainBlockNumber: number
   amountToUnlock: bigint
   storageFeeRefund: bigint
