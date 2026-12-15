@@ -152,7 +152,7 @@ export const createApiDefinition = <S extends ApiDefinition>(serverDefinition: S
         params: Parameters<Handlers[keyof Handlers]>[0],
         rpcParams: RpcParams,
       ) => {
-        if (!rpcParams.messageId) {
+        if (rpcParams.messageId === undefined) {
           throw new RpcError('Message ID is required', RpcError.Code.InvalidRequest)
         }
 
