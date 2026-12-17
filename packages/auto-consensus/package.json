@@ -17,7 +17,7 @@
   "scripts": {
     "build": "tsc",
     "clean": "rm -rf dist",
-    "test-local": "jest -i"
+    "test": "jest"
   },
   "files": [
     "dist",

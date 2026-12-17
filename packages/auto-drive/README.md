@@ -171,6 +171,8 @@ console.log(`The folder is uploaded and its cid is ${folderCID}`)
 
 **Note: If a folder is tried to be encrypted a zip file would be generated and that file would be encrypted and uploaded.**
 
+**Note: The root of the upload is the folder's own name: uploading `/home/alice/projects/site` creates a root folder `site`. Only regular files are uploaded: symbolic links, sockets and named pipes inside the folder are skipped, so a link never uploads the file it points to. `folderPath` must be a folder; use `uploadFileFromFilepath` for a single file.**
+
 ### How to tag an upload with a customer reference?
 
 If you upload on behalf of your own customers, you can tag each upload with your reference for the customer it is for. Auto Drive records it with the upload and shows it only in your account's usage reports, where usage is broken down by reference.

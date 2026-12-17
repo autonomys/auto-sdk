@@ -60,7 +60,11 @@ describe('Node fs wrappers cross-platform path handling', () => {
   })
 
   describe('uploadFolderFromFolderPath', () => {
-    it('builds the same nested folderTree for Windows paths as POSIX paths', async () => {
+    // On a Windows host `path.resolve` is the win32 one even when `path.sep` is replaced,
+    // so the POSIX half resolves to `C:\workspace\bundle`. CI runs on Linux.
+    const itPosix = process.platform === 'win32' ? it.skip : it
+
+    itPosix('builds the same nested folderTree for Windows paths as POSIX paths', async () => {
       const createFolderUploadSpy = jest
         .spyOn(apiCalls, 'createFolderUpload')
         .mockResolvedValue({ id: 'folder-upload-id' } as never)
@@ -90,7 +94,7 @@ describe('Node fs wrappers cross-platform path handling', () => {
         expect.objectContaining({
           name: 'top.json',
           mimeType: 'application/json',
-          path: '/workspace/bundle/top.json',
+          path: 'bundle/top.json',
         }),
         undefined,
         expect.any(Object),
@@ -101,7 +105,7 @@ describe('Node fs wrappers cross-platform path handling', () => {
         expect.objectContaining({
           name: 'nested.txt',
           mimeType: 'text/plain',
-          path: '/workspace/bundle/sub/nested.txt',
+          path: 'bundle/sub/nested.txt',
         }),
         undefined,
         expect.any(Object),
@@ -120,7 +124,7 @@ describe('Node fs wrappers cross-platform path handling', () => {
       })
 
       expect(zipSpy).toHaveBeenCalledWith(expect.objectContaining({ type: 'folder' }), {
-        '/workspace/bundle/nested/file.txt': 'C:\\workspace\\bundle\\nested\\file.txt',
+        'bundle/nested/file.txt': 'C:\\workspace\\bundle\\nested\\file.txt',
       })
       expect(mockApi.uploadFile).toHaveBeenCalledWith(
         expect.objectContaining({

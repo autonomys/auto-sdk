@@ -66,7 +66,7 @@ export const save = async <T>(params: SaveDataParams<T>): Promise<SaveDataResult
   if (waitReceipt) {
     const txReceipt = await tx.wait()
     logger(params, 'txReceipt:', txReceipt)
-    txHash = txReceipt.transactionHash
+    txHash = txReceipt.hash
   }
 
   return {
