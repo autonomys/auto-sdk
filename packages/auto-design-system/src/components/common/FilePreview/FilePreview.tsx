@@ -51,6 +51,34 @@ export type FilePreviewProps = {
   handleDecrypt: (password: string) => void
 }
 
+type MediaType = 'image' | 'pdf' | 'video' | 'audio'
+
+// The previews that render the file from a URL, matched in this order.
+const getMediaType = (mimeType: string, extension: string): MediaType | null => {
+  if (
+    mimeType.startsWith('image/') ||
+    ['jpg', 'jpeg', 'png', 'gif', 'svg', 'webp', 'bmp', 'ico'].includes(extension)
+  ) {
+    return 'image'
+  }
+  if (mimeType === 'application/pdf' || extension === 'pdf') {
+    return 'pdf'
+  }
+  if (
+    mimeType.startsWith('video/') ||
+    ['mp4', 'webm', 'avi', 'mov', 'mkv', 'flv', 'wmv'].includes(extension)
+  ) {
+    return 'video'
+  }
+  if (
+    mimeType.startsWith('audio/') ||
+    ['mp3', 'wav', 'ogg', 'flac', 'm4a', 'aac'].includes(extension)
+  ) {
+    return 'audio'
+  }
+  return null
+}
+
 const useObjectUrl = (blob: Blob | null) => {
   const [current, setCurrent] = useState<{ blob: Blob; url: string } | null>(null)
 
@@ -59,13 +87,18 @@ const useObjectUrl = (blob: Blob | null) => {
     const url = URL.createObjectURL(blob)
     setCurrent({ blob, url })
     return () => {
-      URL.revokeObjectURL(url)
+      // Optional because jsdom, which consumers' tests run in, has no revokeObjectURL.
+      URL.revokeObjectURL?.(url)
       // So that if this blob needs a URL again, the revoked one is not rendered meanwhile.
       setCurrent(null)
     }
   }, [blob])
 
-  return current?.blob === blob ? current.url : null
+  if (blob && current?.blob === blob) {
+    return { url: current.url, pending: false }
+  }
+  // The URL is created by the effect, after the first render of each blob.
+  return { url: null, pending: !!blob }
 }
 
 export const FilePreview = ({
@@ -85,9 +118,21 @@ export const FilePreview = ({
 }: FilePreviewProps) => {
   const [isModalOpen, setModalOpen] = useState(false)
 
-  const needsObjectUrl = !!file && (!!metadata.uploadOptions?.encryption || !gatewayUrl)
-  const objectUrl = useObjectUrl(needsObjectUrl ? file : null)
-  const isObjectUrlPending = needsObjectUrl && !objectUrl
+  const extension = metadata.name?.split('.').pop()?.toLowerCase() || ''
+  const declaredMimeType =
+    'mimeType' in metadata ? (metadata.mimeType as string)?.toLowerCase() || '' : ''
+  // `.ts` source files are typed as MPEG-TS video (video/mp2t)
+  const isTypeScriptSource = declaredMimeType === 'video/mp2t' && /\.ts$/i.test(metadata.name ?? '')
+  const mimeType = isTypeScriptSource ? 'text/plain' : declaredMimeType
+  const mediaType = getMediaType(mimeType, extension)
+
+  // A blob URL is only rendered by a media viewer, when the blob is shown rather than the gateway URL.
+  const needsObjectUrl =
+    !!file &&
+    !!isFilePreview &&
+    !!mediaType &&
+    (metadata.uploadOptions?.encryption ? !!isDecrypted : !gatewayUrl)
+  const { url: objectUrl, pending: isObjectUrlPending } = useObjectUrl(needsObjectUrl ? file : null)
 
   const fileData = useMemo(() => {
     // For non-encrypted files that can be displayed directly, use gateway URL even without file blob
@@ -106,7 +151,6 @@ export const FilePreview = ({
     const uri = metadata.uploadOptions?.encryption
       ? objectUrl // For encrypted files, always use the blob URL (decrypted content)
       : gatewayUrl || objectUrl // For non-encrypted files, prefer gateway URL
-    if (!uri) return null
 
     const data = {
       uri,
@@ -173,7 +217,7 @@ export const FilePreview = ({
         </>
       )
     }
-    if (isFilePreview && isObjectUrlPending) {
+    if (isObjectUrlPending) {
       return <LoadingSpinner isAutoDrive={isAutoDrive} isAstral={isAstral} />
     }
     if (!isFilePreview || !fileData) {
@@ -189,19 +233,7 @@ export const FilePreview = ({
         </>
       )
     }
-    // Get file extension from name
-    const extension = metadata.name?.split('.').pop()?.toLowerCase() || ''
-    const declaredMimeType =
-      'mimeType' in metadata ? (metadata.mimeType as string)?.toLowerCase() || '' : ''
-    // `.ts` source files are typed as MPEG-TS video (video/mp2t)
-    const isTypeScriptSource =
-      declaredMimeType === 'video/mp2t' && /\.ts$/i.test(metadata.name ?? '')
-    const mimeType = isTypeScriptSource ? 'text/plain' : declaredMimeType
-
-    if (
-      mimeType.startsWith('image/') ||
-      ['jpg', 'jpeg', 'png', 'gif', 'svg', 'webp', 'bmp', 'ico'].includes(extension)
-    ) {
+    if (mediaType === 'image' && fileData.uri) {
       return (
         <>
           <ImageViewer src={fileData.uri} alt={fileData.fileName} />
@@ -214,7 +246,7 @@ export const FilePreview = ({
         </>
       )
     }
-    if (mimeType === 'application/pdf' || extension === 'pdf') {
+    if (mediaType === 'pdf' && fileData.uri) {
       return (
         <>
           <PDFViewer src={fileData.uri} />
@@ -227,10 +259,7 @@ export const FilePreview = ({
         </>
       )
     }
-    if (
-      mimeType.startsWith('video/') ||
-      ['mp4', 'webm', 'avi', 'mov', 'mkv', 'flv', 'wmv'].includes(extension)
-    ) {
+    if (mediaType === 'video' && fileData.uri) {
       return (
         <>
           <VideoPlayer src={fileData.uri} type={fileData.fileType} />
@@ -243,10 +272,7 @@ export const FilePreview = ({
         </>
       )
     }
-    if (
-      mimeType.startsWith('audio/') ||
-      ['mp3', 'wav', 'ogg', 'flac', 'm4a', 'aac'].includes(extension)
-    ) {
+    if (mediaType === 'audio' && fileData.uri) {
       return (
         <>
           <AudioPlayer src={fileData.uri} />
