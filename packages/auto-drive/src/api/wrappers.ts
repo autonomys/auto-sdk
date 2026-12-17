@@ -312,7 +312,7 @@ export const createApiInterface = (api: AutoDriveApiHandler): AutoDriveApi => {
       })
     }
 
-    if (metadata.uploadOptions?.compression) {
+    if (metadata.type === 'file' && metadata.uploadOptions?.compression) {
       iterable = decompressFile(iterable, {
         algorithm: CompressionAlgorithm.ZLIB,
       })

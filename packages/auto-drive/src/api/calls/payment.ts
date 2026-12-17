@@ -15,6 +15,7 @@ import {
 } from '../models/payment'
 import { AutoDriveApiHandler } from '../types'
 import { parseErrorBody, toApiError } from './errors'
+import { idPathSegment } from './path'
 
 const TERMINAL_STATUSES: PaymentIntentTerminalStatus[] = [
   'COMPLETED',
@@ -255,7 +256,7 @@ export const watchPaymentTransaction = async (
   txHash: string,
 ): Promise<void> => {
   const response = await api.sendAPIRequest(
-    `/intents/${intentId}/watch`,
+    `/intents/${idPathSegment(intentId)}/watch`,
     {
       method: 'POST',
       headers: new Headers({ 'Content-Type': 'application/json' }),
@@ -277,7 +278,9 @@ export const getPaymentIntentStatus = async (
   api: AutoDriveApiHandler,
   intentId: string,
 ): Promise<{ id: string; status: PaymentIntentStatus }> => {
-  const response = await api.sendAPIRequest(`/intents/${intentId}`, { method: 'GET' })
+  const response = await api.sendAPIRequest(`/intents/${idPathSegment(intentId)}`, {
+    method: 'GET',
+  })
 
   if (!response.ok) {
     throw await toPaymentApiError(response, 'Failed to get payment intent status')

@@ -1,7 +1,6 @@
 import { OffchainMetadata } from '@autonomys/auto-dag-data'
 import { NetworkId } from '@autonomys/auto-utils/constants'
 import React, { useEffect, useMemo, useState } from 'react'
-import { sanitizeHTML } from '../../../utils/sanitizeHTML'
 import { Arguments } from './Arguments'
 import { AudioPlayer } from './AudioPlayer'
 import { DecryptionErrorDisplay } from './DecryptionErrorDisplay'
@@ -16,6 +15,25 @@ import { PasswordModal } from './PasswordModal'
 import { PDFViewer } from './PDFViewer'
 import { TextViewer } from './TextViewer'
 import { VideoPlayer } from './VideoPlayer'
+
+const TEXT_EXTENSIONS = [
+  'js',
+  'jsx',
+  'ts',
+  'tsx',
+  'html',
+  'css',
+  'py',
+  'java',
+  'rb',
+  'go',
+  'rs',
+  'php',
+  'txt',
+  'md',
+  'xml',
+  'csv',
+]
 
 export type FilePreviewProps = {
   metadata: OffchainMetadata
@@ -99,12 +117,13 @@ export const FilePreview = ({
   handleDecrypt,
 }: FilePreviewProps) => {
   const [isModalOpen, setModalOpen] = useState(false)
-  const sanitizedTextContent = useMemo(() => {
-    return textContent ? sanitizeHTML(textContent) : null
-  }, [textContent])
 
   const extension = metadata.name?.split('.').pop()?.toLowerCase() || ''
-  const mimeType = 'mimeType' in metadata ? (metadata.mimeType as string)?.toLowerCase() || '' : ''
+  const declaredMimeType =
+    'mimeType' in metadata ? (metadata.mimeType as string)?.toLowerCase() || '' : ''
+  // `.ts` source files are typed as MPEG-TS video (video/mp2t)
+  const isTypeScriptSource = declaredMimeType === 'video/mp2t' && /\.ts$/i.test(metadata.name ?? '')
+  const mimeType = isTypeScriptSource ? 'text/plain' : declaredMimeType
   const mediaType = getMediaType(mimeType, extension)
 
   // A blob URL is only rendered by a media viewer, when the blob is shown rather than the gateway URL.
@@ -267,30 +286,12 @@ export const FilePreview = ({
       )
     }
     if (
-      sanitizedTextContent &&
-      (mimeType.startsWith('text/') ||
-        [
-          'js',
-          'jsx',
-          'ts',
-          'tsx',
-          'html',
-          'css',
-          'py',
-          'java',
-          'rb',
-          'go',
-          'rust',
-          'php',
-          'txt',
-          'md',
-          'xml',
-          'csv',
-        ].includes(extension))
+      textContent !== null &&
+      (mimeType.startsWith('text/') || TEXT_EXTENSIONS.includes(extension))
     ) {
       return (
         <>
-          <TextViewer content={sanitizedTextContent} extension={extension} />
+          <TextViewer content={textContent} extension={extension} />
           <DirectGatewayLink
             gatewayUrl={gatewayUrl}
             isEncrypted={!!metadata.uploadOptions?.encryption}
@@ -341,9 +342,12 @@ export const FilePreview = ({
     isFilePreview,
     fileData,
     isObjectUrlPending,
-    sanitizedTextContent,
+    textContent,
     gatewayUrl,
     isDecrypted,
+    isAstral,
+    isAutoDrive,
+    network,
   ])
 
   return (

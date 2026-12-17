@@ -19,7 +19,7 @@ const uploadState = {
 }
 // There is no public folder to copy a response from, so the folder ones follow the server code
 // instead: it stores the folderMetadata of auto-dag-data with every bigint turned into a string
-const folderCid = 'folder-cid'
+const folderCid = 'bafkr6iadjiageseck3yuzcyu2as6yomiwfejhd37tw4uzifmop2lgyknri'
 const children = [{ type: 'file', name: 'Full Text Search Hasura.html', cid, totalSize: '206966' }]
 const folderInformation = {
   uploadState,

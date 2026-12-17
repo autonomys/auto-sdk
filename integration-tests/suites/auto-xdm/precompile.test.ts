@@ -67,7 +67,7 @@ describe('Transporter Precompile - E2E', () => {
 
   afterAll(async () => {
     await cleanupChains(apis)
-    evmProvider.destroy()
+    evmProvider?.destroy()
   }, 10000)
 
   describe('Precompile Availability', () => {

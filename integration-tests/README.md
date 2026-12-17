@@ -92,7 +92,8 @@ describe('My Test', () => {
 
 ```typescript
 import {
-  setupChains, // Connect to chains
+  setupChains, // Connect to the consensus and domain chains
+  setupConsensusChain, // Connect to the consensus chain only
   cleanupChains, // Disconnect
   waitForBlocks, // Wait for N blocks (blocks auto-produced in farmerless mode)
   waitUntil, // Wait for condition

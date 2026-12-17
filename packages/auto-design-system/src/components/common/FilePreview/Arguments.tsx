@@ -33,32 +33,25 @@ const theme = {
   base0F: 'inherit',
 }
 
-const MAX_RAW_PREVIEW_CHARS = 200_000
-
 type Preview =
   | { kind: 'json'; value: object }
-  | { kind: 'text'; text: string; isValidJson: boolean; isTruncated: boolean }
+  | { kind: 'text'; text: string; isValidJson: boolean }
   | { kind: 'empty' }
   | { kind: 'unreadable' }
 
 const isJsonContainer = (value: unknown): value is object =>
   typeof value === 'object' && value !== null
 
-const rawTextPreview = (text: string, isValidJson: boolean): Preview => ({
-  kind: 'text',
-  text: text.slice(0, MAX_RAW_PREVIEW_CHARS),
-  isValidJson,
-  isTruncated: text.length > MAX_RAW_PREVIEW_CHARS,
-})
-
 const parsePreview = (text: string): Preview => {
   if (!text.trim()) return { kind: 'empty' }
 
   try {
     const value: unknown = JSON.parse(text)
-    return isJsonContainer(value) ? { kind: 'json', value } : rawTextPreview(text, true)
+    return isJsonContainer(value)
+      ? { kind: 'json', value }
+      : { kind: 'text', text, isValidJson: true }
   } catch {
-    return rawTextPreview(text, false)
+    return { kind: 'text', text, isValidJson: false }
   }
 }
 
@@ -106,12 +99,6 @@ export const Arguments: FC<Props> = ({ file, collapseAtEntry = 5 }) => {
           </div>
         )}
         <TextViewer content={preview.text} extension={preview.isValidJson ? 'json' : 'txt'} />
-        {preview.isTruncated && (
-          <div className='mt-2 text-sm text-gray-500 dark:text-gray-400'>
-            Preview truncated to the first {MAX_RAW_PREVIEW_CHARS.toLocaleString('en-US')}{' '}
-            characters.
-          </div>
-        )}
       </div>
     )
   }

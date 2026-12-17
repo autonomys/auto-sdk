@@ -4,7 +4,7 @@ import { AutoDriveApiHandler } from '../src/api/types'
 import { createApiInterface } from '../src/api/wrappers'
 
 describe('isFileCached', () => {
-  const cid = 'bafkr6itest'
+  const cid = 'bafkr6ie6bmatqklzhvyjbvbeb5lg6lptibzpcxsmzv33ttplzdw2wsl2ta'
 
   // The download server only has GET /downloads/:cid/status; any other path is a 404
   const createHandler = (status: DownloadStatus) => {
