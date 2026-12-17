@@ -17,6 +17,36 @@ const mockTimestampedRequest = async () => {
   })
 }
 
+const flushImmediates = () => new Promise<void>((resolve) => setImmediate(resolve))
+
+const trackJobs = (maxConcurrency: number, ensureOrder: boolean) => {
+  const controller = weightedRequestConcurrencyController(maxConcurrency, ensureOrder)
+  const started: string[] = []
+  let activeWeight = 0
+  let peakWeight = 0
+
+  const submit = (name: string, weight: number) => {
+    let release!: () => void
+    const released = new Promise<void>((resolve) => (release = resolve))
+    const done = controller(async () => {
+      started.push(name)
+      activeWeight += weight
+      peakWeight = Math.max(peakWeight, activeWeight)
+      await released
+      activeWeight -= weight
+    }, weight)
+
+    return {
+      finish: () => {
+        release()
+        return done
+      },
+    }
+  }
+
+  return { controller, submit, started, getPeakWeight: () => peakWeight }
+}
+
 describe('MultirequestAsyncController', () => {
   it('should handle multiple requests resolving in order', async () => {
     const maxConcurrency = 2
@@ -90,5 +120,111 @@ describe('MultirequestAsyncController', () => {
     for (let i = 0; i < results.length - 1; i++) {
       expect(results[i]).toBeLessThanOrEqual(results[i + 1])
     }
+  })
+
+  it.each([false, true])(
+    'should not exceed max concurrency when a job is submitted right after another finishes (ensureOrder: %s)',
+    async (ensureOrder) => {
+      const { submit, started, getPeakWeight } = trackJobs(1, ensureOrder)
+      const first = submit('first', 1)
+      const second = submit('second', 1)
+
+      await first.finish()
+      const third = submit('third', 1)
+      await flushImmediates()
+      expect(started).toEqual(['first', 'second'])
+
+      await Promise.all([second.finish(), third.finish()])
+      expect(started).toEqual(['first', 'second', 'third'])
+      expect(getPeakWeight()).toBe(1)
+    },
+  )
+
+  it.each([
+    { ensureOrder: false, expectedStarted: ['a', 'b', 'c', 'd', 'f'] },
+    { ensureOrder: true, expectedStarted: ['a', 'b', 'c', 'd'] },
+  ])(
+    'should start every queued job that fits when a job finishes (ensureOrder: $ensureOrder)',
+    async ({ ensureOrder, expectedStarted }) => {
+      const { submit, started, getPeakWeight } = trackJobs(10, ensureOrder)
+      const a = submit('a', 6)
+      submit('b', 4)
+      submit('c', 2)
+      submit('d', 1)
+      submit('e', 8)
+      submit('f', 1)
+      expect(started).toEqual(['a', 'b'])
+
+      await a.finish()
+      await flushImmediates()
+      expect(started).toEqual(expectedStarted)
+      expect(getPeakWeight()).toBe(10)
+    },
+  )
+
+  it('should start a queued job before one submitted right after capacity is freed (using ensureOrder flag)', async () => {
+    const { submit, started } = trackJobs(2, true)
+    const first = submit('first', 2)
+    submit('second', 1)
+
+    await first.finish()
+    submit('third', 1)
+    await flushImmediates()
+    expect(started).toEqual(['first', 'second', 'third'])
+  })
+
+  it.each([false, true])(
+    'should let the event loop run between queued jobs (ensureOrder: %s)',
+    async (ensureOrder) => {
+      const controller = weightedRequestConcurrencyController(1, ensureOrder)
+      const maxRuns = 100
+      let runs = 0
+      let stopped = false
+      setImmediate(() => (stopped = true))
+
+      const resubmitUntilStopped = async () => {
+        runs++
+        if (!stopped && runs < maxRuns) void controller(resubmitUntilStopped, 1)
+      }
+      await controller(resubmitUntilStopped, 1)
+      await flushImmediates()
+
+      expect(runs).toBeLessThan(maxRuns)
+    },
+  )
+
+  describe('when a job throws before returning a promise', () => {
+    const throwingJob = (): Promise<void> => {
+      throw new Error('Failed')
+    }
+
+    it('should reject and free its capacity if it started immediately', async () => {
+      const { controller } = trackJobs(1, false)
+
+      await expect(controller(throwingJob, 1)).rejects.toThrow('Failed')
+      await expect(controller(async () => 'ran', 1)).resolves.toBe('ran')
+    })
+
+    it('should reject and free its capacity if it was submitted at the limit', async () => {
+      const { controller, submit } = trackJobs(1, false)
+      const first = submit('first', 1)
+      const result = controller(throwingJob, 1)
+      await first.finish()
+
+      await expect(result).rejects.toThrow('Failed')
+      await expect(controller(async () => 'ran', 1)).resolves.toBe('ran')
+    })
+
+    it('should reject and free its capacity if it was submitted right after another job finished', async () => {
+      const { controller, submit } = trackJobs(2, true)
+      const first = submit('first', 2)
+      const second = submit('second', 1)
+      await first.finish()
+      const result = controller(throwingJob, 1)
+      await second.finish()
+
+      await expect(result).rejects.toThrow('Failed')
+      await expect(controller(async () => 'ran', 2)).resolves.toBe('ran')
+    })
   })
 })
