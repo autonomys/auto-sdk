@@ -191,8 +191,12 @@ export const FilePreview = ({
     }
     // Get file extension from name
     const extension = metadata.name?.split('.').pop()?.toLowerCase() || ''
-    const mimeType =
+    const declaredMimeType =
       'mimeType' in metadata ? (metadata.mimeType as string)?.toLowerCase() || '' : ''
+    // `.ts` source files are typed as MPEG-TS video (video/mp2t)
+    const isTypeScriptSource =
+      declaredMimeType === 'video/mp2t' && /\.ts$/i.test(metadata.name ?? '')
+    const mimeType = isTypeScriptSource ? 'text/plain' : declaredMimeType
 
     if (
       mimeType.startsWith('image/') ||
@@ -214,23 +218,6 @@ export const FilePreview = ({
       return (
         <>
           <PDFViewer src={fileData.uri} />
-          <DirectGatewayLink
-            gatewayUrl={gatewayUrl}
-            isEncrypted={!!metadata.uploadOptions?.encryption}
-            isAutoDrive={isAutoDrive}
-            isAstral={isAstral}
-          />
-        </>
-      )
-    }
-    // Before the video check: `.ts` source files are typed as MPEG-TS video (video/mp2t)
-    if (
-      textContent !== null &&
-      (mimeType.startsWith('text/') || TEXT_EXTENSIONS.includes(extension))
-    ) {
-      return (
-        <>
-          <TextViewer content={textContent} extension={extension} />
           <DirectGatewayLink
             gatewayUrl={gatewayUrl}
             isEncrypted={!!metadata.uploadOptions?.encryption}
@@ -263,6 +250,22 @@ export const FilePreview = ({
       return (
         <>
           <AudioPlayer src={fileData.uri} />
+          <DirectGatewayLink
+            gatewayUrl={gatewayUrl}
+            isEncrypted={!!metadata.uploadOptions?.encryption}
+            isAutoDrive={isAutoDrive}
+            isAstral={isAstral}
+          />
+        </>
+      )
+    }
+    if (
+      textContent !== null &&
+      (mimeType.startsWith('text/') || TEXT_EXTENSIONS.includes(extension))
+    ) {
+      return (
+        <>
+          <TextViewer content={textContent} extension={extension} />
           <DirectGatewayLink
             gatewayUrl={gatewayUrl}
             isEncrypted={!!metadata.uploadOptions?.encryption}

@@ -30,4 +30,14 @@ describe('file preview helpers', () => {
     expect(canDisplayDirectly(file(name, mimeType))).toBe(true)
     expect(needsContentParsing(file(name, mimeType))).toBe(false)
   })
+
+  it.each([
+    // A name with no dot counts as its own extension, so `Go` matches `go`
+    ['Go', 'audio/mpeg'],
+    ['track.go', 'audio/mpeg'],
+    ['song.mp3', 'text/plain'],
+    ['photo.png', 'text/plain'],
+  ])('streams %s typed %s as media, though one of the two looks like text', (name, mimeType) => {
+    expect(canDisplayDirectly(file(name, mimeType))).toBe(true)
+  })
 })

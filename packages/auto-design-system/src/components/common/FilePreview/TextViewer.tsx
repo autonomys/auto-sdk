@@ -27,6 +27,10 @@ export const TextViewer = ({ content, extension }: TextViewerProps) => {
     'json',
   ].includes(extension)
   const isTruncated = content.length > MAX_TEXT_PREVIEW_CHARS
+  const shownContent = isTruncated
+    ? // Drop a trailing high surrogate, so an emoji on the limit isn't cut in half
+      content.slice(0, MAX_TEXT_PREVIEW_CHARS).replace(/[\uD800-\uDBFF]$/, '')
+    : content
 
   if (!content) return <div className='text-center text-gray-500'>File is empty</div>
 
@@ -48,7 +52,7 @@ export const TextViewer = ({ content, extension }: TextViewerProps) => {
               : 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-100',
           )}
         >
-          <code>{isTruncated ? content.slice(0, MAX_TEXT_PREVIEW_CHARS) : content}</code>
+          <code>{shownContent}</code>
         </pre>
       </div>
       {isTruncated && (

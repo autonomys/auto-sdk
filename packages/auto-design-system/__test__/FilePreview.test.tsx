@@ -85,6 +85,50 @@ describe('FilePreview text files', () => {
     expect(container.querySelector('pre code')?.textContent).toHaveLength(MAX_TEXT_PREVIEW_CHARS)
     expect(screen.getByText(/Preview truncated to the first 200,000/)).toBeTruthy()
   })
+
+  it('does not cut an emoji in half at the limit', () => {
+    const beforeEmoji = 'a'.repeat(MAX_TEXT_PREVIEW_CHARS - 1)
+    const { container } = renderPreview({
+      metadata: fileMetadata('huge.log', 'text/plain'),
+      gatewayUrl: 'https://gateway.example/file',
+      textContent: `${beforeEmoji}🚀`,
+    })
+
+    // Not toBe on the strings: a failure would print all 200,000 characters
+    expect(container.querySelector('pre code')?.textContent === beforeEmoji).toBe(true)
+  })
+
+  it('shows only the start of a very large file that is not valid JSON', async () => {
+    const text = 'a'.repeat(MAX_TEXT_PREVIEW_CHARS + 1)
+    const { container } = renderPreview({
+      metadata: fileMetadata('huge.json', 'application/json'),
+      gatewayUrl: 'https://gateway.example/file',
+      // jsdom's Blob has no text()
+      file: { text: async () => text } as Blob,
+    })
+
+    expect(await screen.findAllByText(/Preview truncated to the first 200,000/)).toHaveLength(1)
+    expect(container.querySelector('pre code')?.textContent).toHaveLength(MAX_TEXT_PREVIEW_CHARS)
+  })
+})
+
+describe('FilePreview audio and video', () => {
+  it.each([
+    // A name with no dot counts as its own extension, so `Go` matches `go`
+    ['Go', 'audio/mpeg', 'audio'],
+    ['track.go', 'audio/mpeg', 'audio'],
+    ['song.mp3', 'text/plain', 'audio'],
+    ['clip.mp4', 'text/plain', 'video'],
+  ])('plays %s typed %s even with its text loaded', (name, mimeType, player) => {
+    const { container } = renderPreview({
+      metadata: fileMetadata(name, mimeType),
+      gatewayUrl: 'https://gateway.example/file',
+      textContent: 'ID3 binary',
+    })
+
+    expect(container.querySelector(player)).not.toBeNull()
+    expect(container.querySelector('pre')).toBeNull()
+  })
 })
 
 describe('FilePreview images', () => {
