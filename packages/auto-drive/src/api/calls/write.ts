@@ -1,6 +1,7 @@
 import { ArgsWithoutPagination } from '../../utils/types'
 import { AutoDriveApiHandler } from '../types'
 import { toApiError } from './errors'
+import { cidPathSegment } from './path'
 
 /**
  * Shares an object with a specified public ID.
@@ -19,7 +20,7 @@ export const shareObject = async (
   query: ArgsWithoutPagination<{ cid: string; publicId: string }>,
 ): Promise<void> => {
   const response = await api.sendAPIRequest(
-    `/objects/${query.cid}/share`,
+    `/objects/${cidPathSegment(query.cid)}/share`,
     {
       method: 'POST',
       headers: new Headers({
@@ -50,7 +51,7 @@ export const markObjectAsDeleted = async (
   api: AutoDriveApiHandler,
   query: ArgsWithoutPagination<{ cid: string }>,
 ): Promise<void> => {
-  const response = await api.sendAPIRequest(`/objects/${query.cid}/delete`, {
+  const response = await api.sendAPIRequest(`/objects/${cidPathSegment(query.cid)}/delete`, {
     method: 'POST',
   })
 
@@ -75,7 +76,7 @@ export const restoreObject = async (
   api: AutoDriveApiHandler,
   query: ArgsWithoutPagination<{ cid: string }>,
 ): Promise<void> => {
-  const response = await api.sendAPIRequest(`/objects/${query.cid}/restore`, {
+  const response = await api.sendAPIRequest(`/objects/${cidPathSegment(query.cid)}/restore`, {
     method: 'POST',
   })
 
@@ -100,7 +101,7 @@ export const publishObject = async (
   api: AutoDriveApiHandler,
   query: ArgsWithoutPagination<{ cid: string }>,
 ): Promise<{ result: string }> => {
-  const response = await api.sendAPIRequest(`/objects/${query.cid}/publish`, {
+  const response = await api.sendAPIRequest(`/objects/${cidPathSegment(query.cid)}/publish`, {
     method: 'POST',
   })
 
@@ -132,7 +133,7 @@ export const unpublishObject = async (
   api: AutoDriveApiHandler,
   query: ArgsWithoutPagination<{ cid: string }>,
 ): Promise<void> => {
-  const response = await api.sendAPIRequest(`/objects/${query.cid}/unpublish`, {
+  const response = await api.sendAPIRequest(`/objects/${cidPathSegment(query.cid)}/unpublish`, {
     method: 'POST',
   })
 
@@ -156,7 +157,7 @@ export const reportObject = async (
   api: AutoDriveApiHandler,
   query: ArgsWithoutPagination<{ cid: string }>,
 ): Promise<void> => {
-  const response = await api.sendAPIRequest(`/objects/${query.cid}/report`, {
+  const response = await api.sendAPIRequest(`/objects/${cidPathSegment(query.cid)}/report`, {
     method: 'POST',
   })
 
@@ -180,7 +181,7 @@ export const banObject = async (
   api: AutoDriveApiHandler,
   query: ArgsWithoutPagination<{ cid: string }>,
 ): Promise<void> => {
-  const response = await api.sendAPIRequest(`/objects/${query.cid}/ban`, {
+  const response = await api.sendAPIRequest(`/objects/${cidPathSegment(query.cid)}/ban`, {
     method: 'POST',
   })
 
@@ -204,9 +205,12 @@ export const dismissReport = async (
   api: AutoDriveApiHandler,
   query: ArgsWithoutPagination<{ cid: string }>,
 ): Promise<void> => {
-  const response = await api.sendAPIRequest(`/objects/${query.cid}/dismiss-report`, {
-    method: 'POST',
-  })
+  const response = await api.sendAPIRequest(
+    `/objects/${cidPathSegment(query.cid)}/dismiss-report`,
+    {
+      method: 'POST',
+    },
+  )
 
   if (!response.ok) {
     throw await toApiError(response, 'Failed to dismiss report')

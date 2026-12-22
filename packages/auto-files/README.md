@@ -92,8 +92,8 @@ import { createAutoFilesApi } from '@autonomys/auto-files'
 const api = createAutoFilesApi('https://api.autofiles.com', 'your-api-secret')
 
 try {
-  const nodeData = await api.getNode('your-node-cid')
-  console.log(`Node data size: ${nodeData.byteLength} bytes`)
+  const encodedNode = await api.getNode('your-node-cid')
+  console.log(`Encoded node size: ${encodedNode.byteLength} bytes`)
 } catch (error) {
   console.error('Error fetching node:', error)
 }
@@ -210,7 +210,7 @@ Fetches a specific node from the API.
 
 - `cid` - The CID of the node
 
-**Returns:** Promise<ArrayBuffer> - Node data
+**Returns:** Promise<ArrayBuffer> - The dag-pb encoded node (decode it with `decodeNode` from `@autonomys/auto-dag-data`)
 
 ### Moderation Methods
 

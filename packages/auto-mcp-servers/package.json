@@ -1,6 +1,6 @@
 {
   "name": "@autonomys/auto-mcp-servers",
-  "packageManager": "yarn@4.17.0",
+  "packageManager": "yarn@4.19.0",
   "version": "1.8.0",
   "description": "Autonomys Network MCP servers",
   "repository": {
@@ -32,11 +32,11 @@
   "dependencies": {
     "@autonomys/auto-agents": "^1.8.0",
     "@autonomys/auto-drive": "^1.8.0",
-    "@modelcontextprotocol/sdk": "^1.29.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "zod": "^3.25 || ^4.0"
   },
   "devDependencies": {
-    "@types/node": "22.20.1",
+    "@types/node": "22.20.7",
     "ts-node": "^10.9.2",
     "typescript": "^5.9.3"
   },

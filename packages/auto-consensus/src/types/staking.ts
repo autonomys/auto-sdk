@@ -1,5 +1,8 @@
 import type { ApiPromise } from '@autonomys/auto-utils'
 
+/**
+ * @deprecated The `toHuman()` key shape, which formats ids of 1000 or more as `"1,000"`. Read ids from the storage key's `args` instead. This type will be removed in a future major release.
+ */
 export type RawOperatorId = string[]
 
 export type DomainEpoch = [number, number]
@@ -65,6 +68,9 @@ export type Operator = {
   operatorDetails: OperatorDetails
 }
 
+/**
+ * @deprecated The `toHuman()` key shape, which formats ids of 1000 or more as `"1,000"`. Read the operator id and account from the storage key's `args` instead. This type will be removed in a future major release.
+ */
 export type RawDepositHeader = [string, string]
 
 export type RawDeposit = {
@@ -96,13 +102,15 @@ export type Deposit = {
   } | null
 }
 
+/**
+ * @deprecated The `toHuman()` key shape, which formats ids of 1000 or more as `"1,000"`. Read the operator id and account from the storage key's `args` instead. This type will be removed in a future major release.
+ */
 export type RawWithdrawalHeader = [string, string]
 
 export type RawWithdrawal = {
   totalWithdrawalAmount: string
   withdrawals:
     | {
-        domainId: number
         unlockAtConfirmedDomainBlockNumber: number
         amountToUnlock: string
         storageFeeRefund: string
@@ -117,7 +125,6 @@ export type RawWithdrawal = {
 }
 
 export type WithdrawalUnlock = {
-  domainId: number
   unlockAtConfirmedDomainBlockNumber: number
   amountToUnlock: bigint
   storageFeeRefund: bigint

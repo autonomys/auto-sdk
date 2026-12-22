@@ -1,12 +1,7 @@
 import { Buffer } from 'buffer'
 import { decompressFile } from '../compression/index.js'
 import { decryptFile } from '../encryption/index.js'
-import {
-  CompressionAlgorithm,
-  EncryptionAlgorithm,
-  FileUploadOptions,
-  OffchainMetadata,
-} from '../metadata/index.js'
+import { EncryptionAlgorithm, FileUploadOptions, OffchainMetadata } from '../metadata/index.js'
 
 export type FileData = {
   name: string
@@ -114,11 +109,13 @@ export const decryptFileData = async (password: string, fileData: FileData): Pro
 
     let iterable = asyncFromStream(stream)
     iterable = decryptFile(iterable, password, {
-      algorithm: EncryptionAlgorithm.AES_256_GCM,
+      algorithm: fileData.uploadOptions?.encryption?.algorithm ?? EncryptionAlgorithm.AES_256_GCM,
     })
-    iterable = decompressFile(iterable, {
-      algorithm: CompressionAlgorithm.ZLIB,
-    })
+    if (fileData.uploadOptions?.compression) {
+      iterable = decompressFile(iterable, {
+        algorithm: fileData.uploadOptions.compression.algorithm,
+      })
+    }
 
     const processedChunks: Buffer[] = []
     for await (const chunk of iterable) {
@@ -138,9 +135,16 @@ export const decryptFileData = async (password: string, fileData: FileData): Pro
   }
 }
 
+// `.ts` source files are typed as MPEG-TS video (video/mp2t)
+const isTypeScriptSource = (metadata: OffchainMetadata): boolean =>
+  /\.ts$/i.test(metadata.name ?? '') &&
+  'mimeType' in metadata &&
+  (metadata.mimeType as string)?.toLowerCase() === 'video/mp2t'
+
 // Helper function to determine if a file can be displayed directly via URL
 export const canDisplayDirectly = (metadata: OffchainMetadata): boolean => {
   if (metadata.uploadOptions?.encryption) return false // Encrypted files need decryption
+  if (isTypeScriptSource(metadata)) return false // Source code, not a video to stream
 
   const extension = metadata.name?.split('.').pop()?.toLowerCase() || ''
   const mimeType = 'mimeType' in metadata ? (metadata.mimeType as string)?.toLowerCase() || '' : ''
@@ -210,7 +214,7 @@ export const needsContentParsing = (metadata: OffchainMetadata): boolean => {
     'java',
     'rb',
     'go',
-    'rust',
+    'rs',
     'php',
     'txt',
     'md',

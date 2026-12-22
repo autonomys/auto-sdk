@@ -6,15 +6,15 @@ import {
 } from '@autonomys/auto-dag-data'
 import { ethers } from 'ethers'
 import * as fs from 'fs'
-import { createCidManager } from '../cidManager'
-import type { EvmOptions } from '../types'
-import * as utils from '../utils'
+import { createCidManager } from '../cidManager.js'
+import type { EvmOptions } from '../types.js'
+import * as utils from '../utils.js'
 
 // Mock dependencies
 jest.mock('ethers')
 jest.mock('fs')
-jest.mock('../abi/memory', () => ({ MEMORY_ABI: [] })) // Mock the actual module path
-jest.mock('../utils') // Mock the actual module path
+jest.mock('../abi/memory.js', () => ({ MEMORY_ABI: [] })) // Mock the actual module path
+jest.mock('../utils.js') // Mock the actual module path
 jest.mock('@autonomys/auto-dag-data', () => ({
   stringToCid: jest.fn((cid) => cid), // Simple mock
   cidToString: jest.fn((cid) => cid), // Simple mock
