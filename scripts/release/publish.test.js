@@ -155,7 +155,7 @@ const fixture = (t, version = '1.2.3') => {
         const name = decodeURIComponent(
           url.pathname.slice('/-/package/'.length, -'/dist-tags'.length),
         )
-        return json(tags.get(name) || {})
+        return json({ latest: '0.0.1', ...tags.get(name) })
       }
       const name = decodeURIComponent(url.pathname.split('/')[1])
       return registry.has(name) ? json(registry.get(name)) : json({ error: 'not found' }, 404)
@@ -475,6 +475,21 @@ test('a concurrent matching upload is skipped when rechecked; a conflicting one 
   }
 })
 
+test('a version that matched before the first upload is skipped even if a later read returns 404', async (t) => {
+  const f = fixture(t)
+  const base = f.record.packages.find((pkg) => pkg.name === '@autonomys/base')
+  f.registry.set(base.name, f.metadata(base))
+  const fetch = f.dependencies.fetch
+  let baseReads = 0
+  f.dependencies.fetch = async (url, init) =>
+    decodeURIComponent(url.pathname) === '/@autonomys/base/1.2.3' && ++baseReads > 1
+      ? json({}, 404)
+      : fetch(url, init)
+  const result = await publishRelease(f.options, f.dependencies)
+  assert.deepEqual(result[0], { name: '@autonomys/base', status: 'existing' })
+  assert.equal(publishCalls(f).length, 3)
+})
+
 test('post-upload integrity conflicts stop before the next package', async (t) => {
   const f = fixture(t)
   const run = f.dependencies.run
@@ -501,6 +516,25 @@ test('new publishes cannot move latest or beta backwards, including numerical be
     assert.equal(publishCalls(f).length, 0)
   }
 })
+
+for (const response of [
+  {},
+  { error: 'temporarily unavailable' },
+  { 'dist-tags': { latest: '2.0.0' } },
+  { beta: '1.2.2-beta.0' },
+]) {
+  test(`a dist-tags response without latest stops all uploads: ${JSON.stringify(response)}`, async (t) => {
+    const f = fixture(t)
+    const fetch = f.dependencies.fetch
+    f.dependencies.fetch = async (url, init) =>
+      url.pathname.startsWith('/-/package/') ? json(response) : fetch(url, init)
+    await assert.rejects(
+      publishRelease(f.options, f.dependencies),
+      /@autonomys\/base: invalid dist-tags response/,
+    )
+    assert.equal(publishCalls(f).length, 0)
+  })
+}
 
 test('beta publication uses beta explicitly and accepts an earlier numeric counter', async (t) => {
   const f = fixture(t, '1.2.4-beta.10')

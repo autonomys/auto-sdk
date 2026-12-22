@@ -18,6 +18,7 @@ const verifyInstalledPackage = (installed, pkg, sourceCommit) => {
   assert.equal(manifest.version, pkg.version)
   assert.equal(manifest.gitHead, sourceCommit)
   assert.equal(manifest.publishConfig, undefined)
+  assert.equal(manifest.tag, undefined, `${pkg.name}: npm prefers a manifest tag over --tag`)
   assert.equal(fs.existsSync(path.join(installed, '.npmrc')), false)
   for (const entry of entryPoints(manifest)) {
     assert.ok(

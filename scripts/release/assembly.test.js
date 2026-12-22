@@ -307,6 +307,22 @@ for (const publishConfig of [{ '@autonomys:registry': 'http://127.0.0.1:9/' }, {
   })
 }
 
+test('installation verification rejects a tag that would override the release channel', (t) => {
+  const f = fixture(t)
+  const installed = path.join(f.root, 'installed')
+  const pkg = { name: '@autonomys/app', version: '1.2.3', files: [] }
+  write(path.join(installed, 'package.json'), {
+    name: pkg.name,
+    version: pkg.version,
+    gitHead: 'source',
+    tag: 'latest',
+  })
+  assert.throws(
+    () => verifyInstalledPackage(installed, pkg, 'source'),
+    /@autonomys\/app: npm prefers a manifest tag over --tag/,
+  )
+})
+
 test('installation verification checks packed bin permissions even when the installed bin is executable', (t) => {
   const f = fixture(t)
   const installed = path.join(f.root, 'installed')
@@ -363,6 +379,13 @@ test('rejects source publish settings outside the public-access policy', (t) => 
   manifest.publishConfig.proxy = 'http://invalid.example'
   write(file, manifest)
   assert.throws(() => assemble(f), /Only publishConfig.access/)
+})
+
+test('rejects a source tag that would override the release channel', (t) => {
+  const f = fixture(t)
+  const file = path.join(f.repo, 'packages/base/package.json')
+  write(file, { ...JSON.parse(fs.readFileSync(file)), tag: 'latest' })
+  assert.throws(() => assemble(f), /Top-level tag is forbidden.*packages\/base/)
 })
 
 test('relative path validation rejects traversal, absolute paths, and control characters', () => {

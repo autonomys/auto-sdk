@@ -110,6 +110,9 @@ const loadPackages = (repo, directories, tracked) => {
     ) {
       throw new Error(`Only publishConfig.access=public is supported: ${source}`)
     }
+    if (manifest.tag !== undefined) {
+      throw new Error(`Top-level tag is forbidden, npm prefers it over --tag: ${source}`)
+    }
     return { directory, source, manifest }
   })
   if (new Set(packages.map(({ manifest }) => manifest.name)).size !== packages.length) {

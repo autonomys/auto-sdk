@@ -265,6 +265,8 @@ const checkTag = async (pkg, tag, registry) => {
     )
   }
   if (tags === undefined) throw new Error(`${pkg.name}: no public dist-tags. ${bootstrap}`)
+  if (!Object.hasOwn(tags, 'latest'))
+    throw new Error(`${pkg.name}: invalid dist-tags response without a latest tag`)
   if (tags[tag] === undefined) return
   let newer
   try {
@@ -315,14 +317,16 @@ const publishRelease = async (options, dependencies = {}) => {
     }
     // Check EVERY package before the first write, so a conflict late in the list
     // does not cause an avoidable partial release.
+    const existing = new Set()
     for (const pkg of release.packages) {
-      const state = await registryState(pkg, registry)
-      if (state === 'missing') await checkTag(pkg, options.tag, registry)
+      if ((await registryState(pkg, registry)) === 'matching') existing.add(pkg)
+      else await checkTag(pkg, options.tag, registry)
     }
     const results = []
     for (const pkg of release.packages) {
-      // Re-read immediately before publishing; another attempt may have finished.
-      if ((await registryState(pkg, registry)) === 'matching') {
+      // Re-read missing versions immediately before publishing; another attempt may
+      // have finished. Published versions are immutable, so earlier matches are final.
+      if (existing.has(pkg) || (await registryState(pkg, registry)) === 'matching') {
         log(`Already published with matching integrity: ${pkg.name}@${pkg.version}`)
         results.push({ name: pkg.name, status: 'existing' })
         continue
