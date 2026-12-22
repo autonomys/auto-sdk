@@ -11,7 +11,7 @@ import {
   fileMetadata,
   folderMetadata,
   processFolderToIPLDFormat,
-} from '../src'
+} from '../src/index.js'
 
 export const stringifyWithBigInt = (obj: unknown) => {
   return JSON.stringify(obj, (key, value) => (typeof value === 'bigint' ? value.toString() : value))

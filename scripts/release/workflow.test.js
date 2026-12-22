@@ -352,22 +352,45 @@ exports.Octokit = class {
   assert.equal(fs.readFileSync(path.join(f.repo, 'CHANGELOG.md'), 'utf8'), notes)
 })
 
+const releaseWorkflow = fs.readFileSync(
+  path.join(__dirname, '../../.github/workflows/release.yaml'),
+  'utf8',
+)
+const releaseJob = (id) => {
+  const blocks = releaseWorkflow.split(`\n  ${id}:\n`)
+  assert.equal(blocks.length, 2, `Expected one ${id} job`)
+  return blocks[1].split(/\n  \S/)[0]
+}
+
 test('retry guard job names match the production workflow', () => {
-  const workflow = fs.readFileSync(
-    path.join(__dirname, '../../.github/workflows/release.yaml'),
-    'utf8',
-  )
   for (const [id, expected] of [
     ['assemble', ASSEMBLY_JOB],
     ['publish', PUBLISH_JOB],
   ]) {
-    const blocks = workflow.split(`\n  ${id}:\n`)
-    assert.equal(blocks.length, 2, `Expected one ${id} job`)
-    const block = blocks[1].split(/\n  \S/)[0]
-    const names = [...block.matchAll(/^    name: (.+)$/gm)]
+    const names = [...releaseJob(id).matchAll(/^    name: (.+)$/gm)]
     assert.equal(names.length, 1, `Expected one name for ${id}`)
     assert.equal(names[0][1], expected, `${id} must retain the name used by guardAssembly`)
   }
+})
+
+test('publishing requires installation verification of the same artifact with the same npm', () => {
+  const verify = releaseJob('verify-installation')
+  const publish = releaseJob('publish')
+  assert.match(publish, /^    needs: \[.*\bverify-installation\b.*\]$/m)
+  // A status function such as always() would publish even after verification failed.
+  assert.match(publish, /^    if: needs\.plan\.outputs\.release == 'true'$/m)
+  assert.match(
+    verify,
+    /^        run: node scripts\/release\/verify-installation\.js "\$RUNNER_TEMP\/release-packages"$/m,
+  )
+  assert.doesNotMatch(verify, /^ +(if|continue-on-error):/m)
+  for (const job of [verify, publish])
+    assert.deepEqual(
+      [...job.matchAll(/^ +artifact-ids: (.+)$/gm)].map(([, id]) => id),
+      ['${{ needs.assemble.outputs.artifact-id }}'],
+    )
+  const nodeVersions = [...releaseWorkflow.matchAll(/^ +node-version: (.+)$/gm)]
+  assert.equal(new Set(nodeVersions.map(([, version]) => version)).size, 1)
 })
 
 test('rebuild guard permits initial attempts and retries before assembly succeeded', async () => {

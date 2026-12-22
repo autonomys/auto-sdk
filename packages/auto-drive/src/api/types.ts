@@ -1,8 +1,11 @@
+import { Buffer } from 'buffer'
 import { ObjectSummary } from './models'
 import { AsyncDownload } from './models/asyncDownloads'
 import { PaginatedResult } from './models/common'
 import { GenericFile, GenericFileWithinFolder } from './models/file'
 import {
+  CreditBatch,
+  CreditSummary,
   PaymentContractInfo,
   PaymentIntent,
   PaymentIntentStatus,
@@ -12,16 +15,16 @@ import {
   UsdcPaymentIntent,
   UsdcPaymentTarget,
 } from './models/payment'
-import { SubscriptionInfo, UserInfo } from './models/user'
+import { AccountInfo, SubscriptionInfo } from './models/user'
 import { AutoDriveNetwork } from './networks'
 
 export interface AutoDriveApi extends AutoDriveApiHandler {
   /**
-   * Gets the user info for the current user.
+   * Gets the account info for the current user.
    *
-   * @returns {Promise<UserInfo>} A promise that resolves to the user info.
+   * @returns {Promise<AccountInfo>} A promise that resolves to the account info.
    */
-  me: () => Promise<UserInfo>
+  me: () => Promise<AccountInfo>
 
   /**
    * Checks if a file is cached.
@@ -45,7 +48,7 @@ export interface AutoDriveApi extends AutoDriveApiHandler {
    * @param {string} [options.password] - The password for encryption (optional).
    * @param {boolean} [options.compression=true] - Whether to compress the file (optional).
    * @param {number} [uploadChunkSize] - The size of each chunk to upload (optional).
-   * @returns {PromisedObservable<UploadFileStatus>} - An observable that emits the upload status.
+   * @returns {Promise<string>} - The CID of the uploaded file.
    * @throws {Error} - Throws an error if the upload fails at any stage.
    */
   uploadFileFromInput: (
@@ -127,16 +130,13 @@ export interface AutoDriveApi extends AutoDriveApiHandler {
    * @param {Object} options - Options for the upload process.
    * @param {number} [options.uploadChunkSize] - The size of each chunk to upload (optional).
    * @param {string} [options.password] - The password for encryption (optional).
+   * @param {string} [options.customerReference] - Your reference for the customer the upload is for (optional).
    * @returns {PromisedObservable<UploadFileStatus | UploadFolderStatus>} - An observable that emits the upload status.
    * @throws {Error} - Throws an error if the upload fails at any stage.
    */
   uploadFolderFromInput: (
     fileList: FileList | File[],
-    options: {
-      uploadChunkSize?: number
-      password?: string
-      onProgress?: (progress: number) => void
-    },
+    options: UploadFolderOptions,
   ) => Promise<string>
   /**
    * Uploads a file within an existing folder upload session.
@@ -205,7 +205,7 @@ export interface AutoDriveApi extends AutoDriveApiHandler {
    * `intent.ai3AmountWei` to the Credits Receiver contract via `payIntent(intent.intentId)`,
    * then call `watchPaymentTransaction` to notify Auto Drive.
    *
-   * @param sizeBytes - Upload size in bytes, as a positive safe integer. Sent to the
+   * @param sizeBytes - Upload size in bytes, as a positive safe integer or a bigint. Sent to the
    *   server as `requestedBytes` for the credit-cap check, and used by the SDK to
    *   compute `ai3AmountWei = shannonsPerByte × sizeBytes`.
    * @returns {Promise<PaymentIntent>} Intent details including amount, contract address, and expiry.
@@ -214,9 +214,9 @@ export interface AutoDriveApi extends AutoDriveApiHandler {
    * @throws {PaymentApiError} If Auto Drive refuses the intent for another reason.
    *   A 400 with no `code` means that a single purchase is larger than the whole
    *   cap. A 404 with no `code` means that the account cannot buy credits.
-   * @throws {TypeError} If `sizeBytes` is not a positive safe integer.
+   * @throws {TypeError} If `sizeBytes` is not a positive whole number.
    */
-  createPaymentIntent: (sizeBytes: number) => Promise<PaymentIntent>
+  createPaymentIntent: (sizeBytes: number | bigint) => Promise<PaymentIntent>
 
   // ---------------------------------------------------------------------------
   // Pay with USDC — credit purchase with USDC on Ethereum
@@ -310,6 +310,45 @@ export interface AutoDriveApi extends AutoDriveApiHandler {
     options?: PollOptions,
   ) => Promise<PaymentIntentTerminalStatus>
 
+  // ---------------------------------------------------------------------------
+  // Purchased credits — what the payment intents above have bought
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Returns the account's purchased storage credits: bytes left, the next expiry,
+   * and how much more it can buy before it reaches the per-user credit cap.
+   *
+   * Only credits bought with a payment intent are counted; `getPendingCredits`
+   * reports the free allocation. Use it to check whether a payment was credited
+   * (for example after `waitForPaymentCompletion` returns `'EXPIRED'`), and pass
+   * at most `maxPurchasableBytes` as `sizeBytes` to avoid a `CreditCapExceededError`.
+   *
+   * @returns {Promise<CreditSummary>} Totals across the account's active purchases.
+   * @throws {PaymentApiError} If Auto Drive answers with a non-OK status. A 404
+   *   with no `code` means that the account cannot buy credits.
+   */
+  getCreditSummary: () => Promise<CreditSummary>
+
+  /**
+   * Returns every credit purchase of the account, newest first, including
+   * purchases that have expired, been used up or been refunded.
+   *
+   * @returns {Promise<CreditBatch[]>} The account's purchase history.
+   * @throws {PaymentApiError} If Auto Drive answers with a non-OK status. A 404
+   *   with no `code` means that the account cannot buy credits.
+   */
+  getCreditBatches: () => Promise<CreditBatch[]>
+
+  /**
+   * Returns the account's credit purchases that still have credits left and
+   * expire within the next 30 days, soonest expiry first.
+   *
+   * @returns {Promise<CreditBatch[]>} The purchases to warn the user about.
+   * @throws {PaymentApiError} If Auto Drive answers with a non-OK status. A 404
+   *   with no `code` means that the account cannot buy credits.
+   */
+  getExpiringCreditBatches: () => Promise<CreditBatch[]>
+
   /**
    * Publishes an object by sending a request to the server.
    *
@@ -319,6 +358,18 @@ export interface AutoDriveApi extends AutoDriveApiHandler {
    * @returns {Promise<string>} - The public download URL of the published object.
    */
   publishObject: (cid: string) => Promise<string>
+  /**
+   * Unpublishes an object, so the public download links you created for it stop working.
+   *
+   * The object itself is not deleted. Only your own links are removed: links
+   * that other users created for the same CID keep working. Unpublishing an
+   * object you have not published does nothing, so it is safe to call it twice.
+   *
+   * @param cid {string} - The CID of the object to unpublish.
+   * @returns {Promise<void>} - A promise that resolves when the object has been unpublished.
+   * @throws {Error} If the server answers with an error.
+   */
+  unpublishObject: (cid: string) => Promise<void>
   /**
    * Gets the files of the current user.
    *
@@ -418,13 +469,14 @@ export interface AutoDriveApi extends AutoDriveApiHandler {
    * Gets the list of objects that need to be reviewed.
    *
    * This function sends a request to the server to fetch a list of objects
-   * that have been reported and need moderation review.
+   * that have been reported and need moderation review. The server only sends
+   * the CID of each object, so use `apiCalls.getObjectSummary` to get its details.
    *
    * @param limit {number} - The maximum number of objects to return (default: 100).
    * @param offset {number} - The number of objects to skip for pagination (default: 0).
-   * @returns {Promise<ObjectSummary[]>} - A promise that resolves to the list of objects to be reviewed.
+   * @returns {Promise<string[]>} - A promise that resolves to the CIDs of the objects to be reviewed.
    */
-  getToBeReviewedList: (limit?: number, offset?: number) => Promise<ObjectSummary[]>
+  getToBeReviewedList: (limit?: number, offset?: number) => Promise<string[]>
 }
 
 export interface AutoDriveApiHandler {
@@ -446,6 +498,24 @@ export type UploadFileOptions = {
   password?: string
   compression?: boolean
   onProgress?: (progress: number) => void
+  /**
+   * Your own reference for the customer the upload is for, such as a pseudonymous customer
+   * ID. Auto Drive records it with the upload and shows it only in your account's usage
+   * reports. 1 to 128 letters, digits, `-`, `_`, `.` or `:`; the upload throws before
+   * sending anything if it is anything else. Never put personal data in it.
+   */
+  customerReference?: string
+}
+
+export type UploadFolderOptions = {
+  uploadChunkSize?: number
+  password?: string
+  onProgress?: (progress: number) => void
+  /**
+   * Your own reference for the customer the upload is for, as in
+   * {@link UploadFileOptions.customerReference}. Every file in the folder takes it.
+   */
+  customerReference?: string
 }
 
 export enum OAuthProvider {

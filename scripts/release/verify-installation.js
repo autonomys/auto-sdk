@@ -18,6 +18,7 @@ const verifyInstalledPackage = (installed, pkg, sourceCommit) => {
   assert.equal(manifest.version, pkg.version)
   assert.equal(manifest.gitHead, sourceCommit)
   assert.equal(manifest.publishConfig, undefined)
+  assert.equal(manifest.tag, undefined, `${pkg.name}: npm prefers a manifest tag over --tag`)
   assert.equal(fs.existsSync(path.join(installed, '.npmrc')), false)
   for (const entry of entryPoints(manifest)) {
     assert.ok(
@@ -63,6 +64,8 @@ const verifyInstallation = (artifacts) => {
     // Yarn already permits the repo's conflicting React peer ranges. Keep this
     // packaging check independent of those existing conflicts; it is not a peer-
     // compatibility test. All SDK packages are installed from the local tarballs.
+    // Third-party versions float deliberately: a fixed `--before` cutoff fails on
+    // every rerun if it lands between an upstream package and its exact dependency.
     execFileSync(
       'npm',
       [

@@ -1,8 +1,10 @@
 import { ArgsWithoutPagination, ArgsWithPagination } from '../../utils/types'
 import { PaginatedResult } from '../models/common'
 import { ObjectInformation, ObjectSearchResult, ObjectSummary, Scope } from '../models/objects'
-import { UserInfo } from '../models/user'
+import { AccountInfo } from '../models/user'
 import { AutoDriveApiHandler } from '../types'
+import { toApiError } from './errors'
+import { cidPathSegment } from './path'
 
 /**
  * Retrieves the root objects based on the specified scope.
@@ -24,7 +26,7 @@ export const getRoots = async (
   )
 
   if (!response.ok) {
-    throw new Error(`Failed to get roots: ${response.statusText}`)
+    throw await toApiError(response, 'Failed to get roots')
   }
 
   return response.json()
@@ -53,7 +55,7 @@ export const getSharedWithMe = async (
   )
 
   if (!response.ok) {
-    throw new Error(`Failed to get shared with me: ${response.statusText}`)
+    throw await toApiError(response, 'Failed to get shared with me')
   }
 
   return response.json()
@@ -71,7 +73,7 @@ export const searchByNameOrCID = async (
   )
 
   if (!response.ok) {
-    throw new Error(`Failed to search by name or CID: ${response.statusText}`)
+    throw await toApiError(response, 'Failed to search by name or CID')
   }
 
   return response.json()
@@ -100,7 +102,7 @@ export const getDeleted = async (
   )
 
   if (!response.ok) {
-    throw new Error(`Failed to get deleted: ${response.statusText}`)
+    throw await toApiError(response, 'Failed to get deleted')
   }
 
   return response.json()
@@ -121,12 +123,12 @@ export const getObject = async (
   api: AutoDriveApiHandler,
   query: ArgsWithoutPagination<{ cid: string }>,
 ): Promise<ObjectInformation> => {
-  const response = await api.sendAPIRequest(`/objects/${query.cid}`, {
+  const response = await api.sendAPIRequest(`/objects/${cidPathSegment(query.cid)}`, {
     method: 'GET',
   })
 
   if (!response.ok) {
-    throw new Error(`Failed to get object: ${response.statusText}`)
+    throw await toApiError(response, 'Failed to get object')
   }
 
   return response.json()
@@ -146,12 +148,12 @@ export const getObjectSummary = async (
   api: AutoDriveApiHandler,
   query: ArgsWithoutPagination<{ cid: string }>,
 ): Promise<ObjectSummary> => {
-  const response = await api.sendAPIRequest(`/objects/${query.cid}/summary`, {
+  const response = await api.sendAPIRequest(`/objects/${cidPathSegment(query.cid)}/summary`, {
     method: 'GET',
   })
 
   if (!response.ok) {
-    throw new Error(`Failed to get object summary: ${response.statusText}`)
+    throw await toApiError(response, 'Failed to get object summary')
   }
 
   return response.json()
@@ -166,19 +168,19 @@ export const getObjectSummary = async (
  *
  * @param {AutoDriveApiHandler} api - The API instance used to send requests.
  * @param {ArgsWithoutPagination<{ cid: string }>} query - The query parameters containing the CID of the object whose upload status is to be retrieved.
- * @returns {Promise<ObjectInformation['uploadStatus']>} - A promise that resolves to the upload status of the requested object.
+ * @returns {Promise<ObjectInformation['uploadState']>} - A promise that resolves to the upload status of the requested object.
  * @throws {Error} - Throws an error if the request fails.
  */
 export const getObjectUploadStatus = async (
   api: AutoDriveApiHandler,
   query: ArgsWithoutPagination<{ cid: string }>,
-): Promise<ObjectInformation['uploadStatus']> => {
-  const response = await api.sendAPIRequest(`/objects/${query.cid}/status`, {
+): Promise<ObjectInformation['uploadState']> => {
+  const response = await api.sendAPIRequest(`/objects/${cidPathSegment(query.cid)}/status`, {
     method: 'GET',
   })
 
   if (!response.ok) {
-    throw new Error(`Failed to get object: ${response.statusText}`)
+    throw await toApiError(response, 'Failed to get object')
   }
 
   return response.json()
@@ -187,28 +189,25 @@ export const getObjectUploadStatus = async (
 /**
  * Retrieves the owners of a specific object identified by its CID.
  *
- * This method sends a request to the server to fetch the list of owners
- * associated with the object. The owners can provide insights into who
- * has access to or control over the object.
+ * The server has no route only for the owners: they come in the `owners`
+ * field of the object information, so this reads them from `getObject`.
+ * The server only lists the owners the caller may see: none without
+ * credentials, the caller's own ownership rows for a signed-in user, and
+ * every active owner for an Auto Drive admin account. An admin owner of the
+ * object (`OwnerRole.ADMIN`) only gets their own row back.
  *
  * @param {AutoDriveApiHandler} api - The API instance used to send requests.
  * @param {ArgsWithoutPagination<{ cid: string }>} query - The query parameters containing the CID of the object whose owners are to be retrieved.
- * @returns {Promise<ObjectInformation['owners']>} - A promise that resolves to the list of owners of the requested object.
+ * @returns {Promise<ObjectInformation['owners']>} - A promise that resolves to the owners of the requested object that the caller may see.
  * @throws {Error} - Throws an error if the request fails.
  */
 export const getObjectOwners = async (
   api: AutoDriveApiHandler,
   query: ArgsWithoutPagination<{ cid: string }>,
 ): Promise<ObjectInformation['owners']> => {
-  const response = await api.sendAPIRequest(`/objects/${query.cid}/owners`, {
-    method: 'GET',
-  })
+  const object = await getObject(api, query)
 
-  if (!response.ok) {
-    throw new Error(`Failed to get object: ${response.statusText}`)
-  }
-
-  return response.json()
+  return object.owners
 }
 
 /**
@@ -227,12 +226,12 @@ export const getObjectMetadata = async (
   api: AutoDriveApiHandler,
   query: ArgsWithoutPagination<{ cid: string }>,
 ): Promise<ObjectInformation['metadata']> => {
-  const response = await api.sendAPIRequest(`/objects/${query.cid}/metadata`, {
+  const response = await api.sendAPIRequest(`/objects/${cidPathSegment(query.cid)}/metadata`, {
     method: 'GET',
   })
 
   if (!response.ok) {
-    throw new Error(`Failed to get object: ${response.statusText}`)
+    throw await toApiError(response, 'Failed to get object')
   }
 
   return response.json()
@@ -242,15 +241,15 @@ export const getObjectMetadata = async (
  * Get upload and download limits of the user
  *
  * @param {AutoDriveApiHandler} api - The API instance used to send requests.
- * @returns {Promise<UserInfo>} - A promise that resolves to the user info.
+ * @returns {Promise<AccountInfo>} - A promise that resolves to the account info.
  * @throws {Error} - Throws an error if the request fails.
  */
-export const getMe = async (api: AutoDriveApiHandler): Promise<UserInfo> => {
-  const response = await api.sendAPIRequest('@me', {
+export const getMe = async (api: AutoDriveApiHandler): Promise<AccountInfo> => {
+  const response = await api.sendAPIRequest('/accounts/@me', {
     method: 'GET',
   })
   if (!response.ok) {
-    throw new Error(`Failed to get limits: ${response.statusText}`)
+    throw await toApiError(response, 'Failed to get limits')
   }
 
   return response.json()
@@ -260,17 +259,18 @@ export const getMe = async (api: AutoDriveApiHandler): Promise<UserInfo> => {
  * Retrieves the list of objects that need to be reviewed.
  *
  * This method sends a request to the server to fetch a list of objects
- * that have been reported and need moderation review.
+ * that have been reported and need moderation review. The server only sends
+ * the CID of each object, so use `getObjectSummary` to get its details.
  *
  * @param {AutoDriveApiHandler} api - The API instance used to send requests.
  * @param {ArgsWithPagination} query - The query parameters including limit and offset for pagination.
- * @returns {Promise<ObjectSummary[]>} - A promise that resolves to the list of objects to be reviewed.
+ * @returns {Promise<string[]>} - A promise that resolves to the CIDs of the objects to be reviewed.
  * @throws {Error} - Throws an error if the request fails.
  */
 export const getToBeReviewedList = async (
   api: AutoDriveApiHandler,
   query: ArgsWithPagination,
-): Promise<ObjectSummary[]> => {
+): Promise<string[]> => {
   const response = await api.sendAPIRequest(
     `/objects/to-be-reviewed/list?limit=${query.limit}&offset=${query.offset}`,
     {
@@ -279,7 +279,7 @@ export const getToBeReviewedList = async (
   )
 
   if (!response.ok) {
-    throw new Error(`Failed to get to be reviewed list: ${response.statusText}`)
+    throw await toApiError(response, 'Failed to get to be reviewed list')
   }
 
   return response.json()

@@ -1,6 +1,9 @@
-import { stringify } from '@autonomys/auto-utils'
+import { stringify } from '@autonomys/auto-utils/string'
+import { jest } from '@jest/globals'
+import { once } from 'events'
 import type { Request } from 'express'
 import fs from 'fs'
+import fsPromises from 'fs/promises'
 import Keyv from 'keyv'
 import os from 'os'
 import path from 'path'
@@ -179,5 +182,70 @@ describe('createFileCache', () => {
 
     const remainingEntries = fs.existsSync(expectedDir) ? fs.readdirSync(expectedDir) : []
     expect(remainingEntries).toEqual([])
+  })
+
+  describe('get', () => {
+    afterEach(() => {
+      jest.useRealTimers()
+    })
+
+    it('keeps the stream readable for a consumer that pauses for longer than the stall timeout', async () => {
+      const key = `file:${CID}`
+      // Larger than the stream's buffers, so most of the file is still on disk during the pause
+      const content = Buffer.alloc(1024 * 1024, 'a')
+      await cache.set(key, {
+        data: Readable.from([content]),
+        mimeType: 'application/octet-stream',
+        size: BigInt(content.length),
+      })
+
+      // Streams schedule their own work with nextTick and setImmediate
+      jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] })
+      const { data } = (await cache.get(key))!
+      const chunks: Buffer[] = []
+      data.on('data', (chunk: Buffer) => chunks.push(chunk))
+      await once(data, 'data')
+      data.pause()
+      // Wait for the next chunk to arrive from disk and sit unread
+      while (data.readableLength === 0) {
+        await new Promise((resolve) => setImmediate(resolve))
+      }
+
+      jest.advanceTimersByTime(60_000)
+      expect(data.destroyed).toBe(false)
+
+      data.resume()
+      await once(data, 'end')
+      expect(Buffer.concat(chunks).equals(content)).toBe(true)
+    })
+  })
+
+  describe('remove', () => {
+    const key = `file:${CID}`
+    const filePath = () => path.join(cacheDir, 'zy', '52', '4s', `file:${CID.slice(0, -6)}`, key)
+
+    afterEach(() => {
+      jest.restoreAllMocks()
+    })
+
+    it('deletes the file exactly once', async () => {
+      await cache.set(key, fileResponse('hello'))
+      const rm = jest.spyOn(fsPromises, 'rm')
+
+      await cache.remove(key)
+      await new Promise((resolve) => setImmediate(resolve))
+
+      expect(rm).toHaveBeenCalledTimes(1)
+      expect(fs.existsSync(filePath())).toBe(false)
+      expect(await cache.get(key)).toBeNull()
+    })
+
+    it('clears the entry when its file is already gone', async () => {
+      await cache.set(key, fileResponse('hello'))
+      fs.rmSync(filePath())
+
+      await expect(cache.remove(key)).resolves.toBeUndefined()
+      expect(await cache.get(key)).toBeNull()
+    })
   })
 })

@@ -9,7 +9,7 @@ import {
   processBufferToIPLDFormatFromChunks,
   processChunksToIPLDFormat,
   processFileToIPLDFormat,
-} from '../src'
+} from '../src/index.js'
 
 describe('file retrievability', () => {
   it('should be able to retrieve a file', () => {

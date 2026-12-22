@@ -171,6 +171,22 @@ console.log(`The folder is uploaded and its cid is ${folderCID}`)
 
 **Note: If a folder is tried to be encrypted a zip file would be generated and that file would be encrypted and uploaded.**
 
+**Note: The root of the upload is the folder's own name: uploading `/home/alice/projects/site` creates a root folder `site`. Only regular files are uploaded: symbolic links, sockets and named pipes inside the folder are skipped, so a link never uploads the file it points to. `folderPath` must be a folder; use `uploadFileFromFilepath` for a single file.**
+
+### How to tag an upload with a customer reference?
+
+If you upload on behalf of your own customers, you can tag each upload with your reference for the customer it is for. Auto Drive records it with the upload and shows it only in your account's usage reports, where usage is broken down by reference.
+
+```typescript
+const cid = await api.uploadFileFromBuffer(buffer, fileName, {
+  customerReference: 'customer-1234',
+})
+```
+
+Every upload method that takes `options` accepts `customerReference`. It also works with `uploadFolderFromInput` and `fs.uploadFolderFromFolderPath`, where every file in the folder takes the reference.
+
+A reference has 1 to 128 letters, digits, `-`, `_`, `.` or `:`, with no spaces. Anything else makes the upload throw before anything is sent. Use a pseudonymous ID, never personal data such as a name or email address.
+
 ### Example Usage of Download
 
 Here is an example of how to use the `downloadFile` method to download a file from the server:
@@ -260,8 +276,8 @@ const api = createAutoDriveApi({ apiKey: 'your-api-key', network: NetworkId.MAIN
 try {
   const toBeReviewed = await api.getToBeReviewedList(50, 0)
   console.log(`Found ${toBeReviewed.length} objects to be reviewed`)
-  for (const object of toBeReviewed) {
-    console.log(`${object.name} - ${object.headCid}: ${object.size}`)
+  for (const cid of toBeReviewed) {
+    console.log(cid)
   }
 } catch (error) {
   console.error('Error getting objects to be reviewed:', error)
@@ -288,6 +304,19 @@ try {
 ```
 
 **Note: For retrieving the link of an already published object just call again `publishObject` method**
+
+### Remove a shareable download link
+
+To stop sharing an object, call `unpublishObject`. The public download links you created for it stop working, but the object itself is not deleted. Links that other users created for the same CID keep working. Calling it on an object you have not published does nothing.
+
+```typescript
+try {
+  await api.unpublishObject('your-file-cid')
+  console.log('Object unpublished')
+} catch (error) {
+  console.error('Error unpublishing object:', error)
+}
+```
 
 ### Example Usage of getMyFiles
 
@@ -555,7 +584,7 @@ With `settleGraceMs` set, `waitForPaymentCompletion` keeps polling through 410 f
 
 Keep these points in mind:
 
-- `'EXPIRED'` from this path means that the SDK stopped waiting. It does not prove that the payment is lost, because Auto Drive can still credit it for a while. Check your credits before you tell a user that the payment failed.
+- `'EXPIRED'` from this path means that the SDK stopped waiting. It does not prove that the payment is lost, because Auto Drive can still credit it for a while. Check your credits with `getCreditSummary` before you tell a user that the payment failed (see [Checking your purchased credits](#checking-your-purchased-credits)).
 - The grace is measured from the first 410 that the SDK sees. Wait for the payment receipt before you call `waitForPaymentCompletion`.
 - Keep `timeoutMs` (default 5 minutes) larger than the time left on the lock plus `settleGraceMs`. Otherwise the call can throw a timeout error before it returns `'EXPIRED'`.
 
@@ -575,7 +604,7 @@ When Auto Drive refuses a payment request, the SDK throws a `PaymentApiError`. I
 Some failures have no `code`. Check `status` for these:
 
 - **400:** the request is invalid, for example `requestedBytes` is larger than the whole credit cap.
-- **404 on `/intents`:** the account cannot buy credits. Auto Drive usually sends this, not `GOOGLE_ACCOUNT_REQUIRED`, to accounts that are not Google-registered.
+- **404 on `/intents` or `/credits`:** the account cannot buy credits. Auto Drive usually sends this, not `GOOGLE_ACCOUNT_REQUIRED`, to accounts that are not Google-registered.
 - **410:** the price lock has lapsed. See [Why `settleGraceMs` matters](#why-settlegracems-matters).
 
 ```typescript
@@ -597,6 +626,34 @@ try {
   }
 }
 ```
+
+### Checking your purchased credits
+
+Credits bought with AI3 or USDC are kept apart from the free allocation that `getPendingCredits` reports. Each completed payment adds a batch of credits that expires `expiryDays` days after the purchase. Uploads use the batch that expires soonest first. Byte amounts are decimal strings, so convert them with `BigInt` before you do arithmetic.
+
+```typescript
+const summary = await api.getCreditSummary()
+// summary.uploadBytesRemaining — upload bytes left across active purchases
+// summary.nextExpiryDate       — ISO 8601 date of the soonest expiry, or null
+// summary.maxPurchasableBytes  — the most a new intent can request without CREDIT_CAP_EXCEEDED
+
+// Check that a purchase fits under the per-user credit cap before you create an intent
+const sizeBytes = BigInt(1024 ** 3) // 1 GiB
+if (sizeBytes > BigInt(summary.maxPurchasableBytes)) {
+  // buy less, or wait until some credits are used or expire
+}
+
+// Warn about credits that expire within 30 days
+const expiring = await api.getExpiringCreditBatches()
+for (const batch of expiring) {
+  console.log(`${batch.uploadBytesRemaining} bytes expire on ${batch.expiresAt}`)
+}
+
+// Full purchase history, newest first (including expired and refunded batches)
+const batches = await api.getCreditBatches()
+```
+
+These calls need an API key from an account that can buy credits. Other accounts get a `PaymentApiError` with status 404 and no `code`.
 
 ## License
 

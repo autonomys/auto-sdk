@@ -35,9 +35,9 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '24.18.0'
+          node-version: '24.22.3'
           package-manager-cache: false
       - id: plan
         run: node scripts/release/workflow.js plan
@@ -62,15 +62,27 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '24.18.0'
+          node-version: '24.22.3'
           package-manager-cache: false
 
       - name: Preserve any previously sealed release artifacts
         run: node scripts/release/workflow.js guard-assembly
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Read the reviewed layout before any dependency code runs. Private packages'
+      # outputs are never uploaded, so assembly's strict path check doesn't see them.
+      - name: List declared package outputs
+        id: layout
+        run: |
+          # shellcheck disable=SC2016 # Backticks are JavaScript in this command.
+          {
+            echo 'dist-paths<<EOF'
+            node -p 'require("./scripts/release/package-layout.json").packageDirectories.map((dir) => `packages/${dir}/dist/`).join("\n")'
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
 
       - run: corepack enable
       - run: yarn install --immutable
@@ -86,13 +98,11 @@ jobs:
 
       # The common ancestor is packages/. The artifact therefore contains
       # auto-utils/dist/..., utility/asynchronous/dist/..., etc.
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         id: upload
         with:
           name: release-compiled-${{ github.run_attempt }}
-          path: |
-            packages/*/dist/
-            packages/utility/*/dist/
+          path: ${{ steps.layout.outputs.dist-paths }}
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 90
@@ -115,9 +125,9 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '24.18.0'
+          node-version: '24.22.3'
           package-manager-cache: false
 
       - name: Preserve any previously sealed release artifacts
@@ -129,7 +139,7 @@ jobs:
       - name: Test assembly and publication boundaries
         run: node --test scripts/release/*.test.js
 
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.build.outputs.artifact-id }}
           merge-multiple: true
@@ -139,7 +149,7 @@ jobs:
         id: assemble
         run: node scripts/release/assemble.js "$RUNNER_TEMP/compiled-outputs" "$RUNNER_TEMP/release-packages"
 
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         id: upload
         with:
           name: release-packages-${{ github.run_attempt }}
@@ -170,12 +180,12 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '24.18.0'
+          node-version: '24.22.3'
           package-manager-cache: false
 
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.assemble.outputs.artifact-id }}
           merge-multiple: true
@@ -208,11 +218,11 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '24.18.0'
+          node-version: '24.22.3'
           package-manager-cache: false
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.assemble.outputs.artifact-id }}
           merge-multiple: true
@@ -240,9 +250,9 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '24.18.0'
+          node-version: '24.22.3'
           package-manager-cache: false
       # Only reviewed source is read here; no build artifacts or package code.
       - name: Create the tag and GitHub release without replacing existing releases

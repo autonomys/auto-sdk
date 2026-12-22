@@ -112,8 +112,9 @@ It does not publish or tag. Production uses the same assembly and publisher scri
 All three jobs have read-only repository access and no OIDC permission.
 
 1. **Build** installs with the lockfile and builds. Unit tests run in the existing
-   `Build` workflow. Only compiled `dist/`
-   trees are uploaded, with paths relative to `packages/`.
+   `Build` workflow. Only the `dist/` trees of packages listed in
+   `scripts/release/package-layout.json` are uploaded, with paths relative to
+   `packages/`. The list is read before any dependency code runs.
 2. **Assemble** uses a fresh checkout of the same workflow commit, without
    installing project dependencies. `scripts/release/package-layout.json` lists
    every public package. Only regular files inside those packages' `dist/` trees
@@ -122,13 +123,21 @@ All three jobs have read-only repository access and no OIDC permission.
    Tracked package files, manifests, and licenses come from the fresh checkout.
    Existing npm `files`/ignore rules are preserved. The only supported source
    `publishConfig` is `access: public`; it is removed from assembled manifests.
+   A top-level `tag` is rejected because npm prefers it over the `--tag` option.
    Publication explicitly sets public access. `gitHead` is set to the
-   checkout commit. The pinned npm CLI packs with scripts disabled, and assembly
-   fails if a declared entry point or compiled file is omitted.
-3. **Verify installation** installs those exact tarballs in a temporary consumer with scripts
-   disabled, verifies installed contents and recorded tarball bin permissions, and
-   exercises an SDK API. It uses `--legacy-peer-deps` because the repository has
-   existing conflicting React peer ranges; this checks packaging, not peer
+   checkout commit. npm packs with scripts disabled, and assembly fails if a
+   declared entry point or compiled file is omitted. Assembly requires npm 11 or
+   newer, which Node 24 bundles: npm 10 runs `prepare` during `npm pack` even with
+   `--ignore-scripts`.
+3. **Verify installation** installs those exact tarballs in a temporary consumer
+   with scripts disabled, verifies installed contents and recorded tarball bin
+   permissions, and exercises an SDK API. Third-party dependencies resolve to the
+   newest matching versions, like a fresh consumer install, so a broken upstream
+   release can fail this check until upstream fixes it; rerun the job then. A
+   fixed date cutoff (`npm install --before`) is not used: it fails on every rerun
+   when the cutoff falls between an upstream package and its exact dependency
+   being published. It uses `--legacy-peer-deps` because the repository
+   has existing conflicting React peer ranges; this checks packaging, not peer
    compatibility. Package execution remains in a separate unprivileged job.
 
 The assembled artifact includes `manifest.json`, the source commit, tool versions,
@@ -162,7 +171,7 @@ tree, including local edits, while recording `HEAD`.
 
 Assembly emits `source-commit` and `manifest-sha256` as job outputs, alongside the uploaded artifact ID. The publisher requires those independently supplied values, checks its checkout against the source commit, authenticates the manifest, and verifies the complete package set and every tarball before contacting npm. Package identities, versions, and dependency ordering come from metadata in the committed source. Verified tarballs are copied into a private temporary directory so subsequent changes to the downloaded files cannot change the upload.
 
-Before invoking npm, the publisher uses the runner's system `tar` to read `package/package.json` from each verified snapshot without extracting files to disk. It requires canonical, unique archive paths, checks the packaged name/version against committed source, and rejects any `publishConfig` field, including empty or null values. This is a separate check on assembly's removal of publishing configuration: the manifest digest alone authenticates bytes, not npm's interpretation of them. Both archive reads continue past zero blocks and reject any stderr output, even when tar exits successfully, so a warning or early end marker cannot hide another manifest. Reads have bounded output and execution time and receive no credentials. Assembly remains trusted for the package payload; these checks do not make compromised build output safe to execute.
+The publisher does not read the manifests inside the tarballs. Digests authenticate bytes, not npm's interpretation of them, and another archive parser can disagree with npm's. `verify-installation.js` covers this instead: it installs the same tarballs with npm, then checks the name, version, and `gitHead` of the manifest npm extracted and rejects any `publishConfig` or top-level `tag` field, including empty or null values. The verification job first runs the publisher's offline dry run, which authenticates the artifact against the independent digest. **A successful `verify-installation` job on the same artifact ID, using the same pinned Node and npm versions, is therefore a required predecessor of every job that runs `--publish`.** Assembly remains trusted for the package payload; these checks do not make compromised build output safe to execute.
 
 ```sh
 node scripts/release/publish.js /absolute/path/to/release-packages \
@@ -176,16 +185,21 @@ Use the commit and digest recorded by trusted assembly, not a digest supplied in
 The production job invokes `--publish`. That mode:
 
 1. Requires a GitHub-hosted run of `.github/workflows/release.yaml` from the original `main` push, with the workflow SHA, event SHA, checkout SHA, and assembly SHA all matching. It also requires the same Node and npm versions used by assembly. These checks catch wiring errors; GitHub environment protection and npm's trusted publisher configuration enforce authorization.
-2. Checks every package/version on the fixed public npm registry before uploading any. Only HTTP 404 means absent. An existing version must have the exact expected SHA-512 integrity. Missing integrity, mismatched identity, malformed responses, redirects, and other HTTP/network failures stop the run.
-3. Publishes absent versions in internal dependency order, including optional and peer dependencies. It uses the standard npm CLI with explicit default and `@autonomys` scope registries, public access, channel, provenance, disabled lifecycle scripts, and disabled workspaces. npm receives empty user/global config, an isolated home/cache, and only the required GitHub OIDC/provenance context. Project npm configuration, tokens, environment proxy settings, and Node preload options are not inherited; tarball-supplied `publishConfig` is rejected separately before this step.
+2. Checks every package/version on the fixed public npm registry before uploading any. Only HTTP 404 means absent. An existing version must have the exact expected SHA-512 integrity. Missing integrity, mismatched identity, malformed responses, HTTP 401/403, and other unexpected statuses stop the run immediately. HTTP 429, 5xx, network errors, and timeouts get up to five retries per read, with increasing delays totalling about 30 seconds, and then stop the run. Redirects are never followed. The same rules apply to every registry read below; uploads are never retried.
+3. Publishes absent versions in internal dependency order, including optional and peer dependencies. It uses the standard npm CLI with explicit default and `@autonomys` scope registries, public access, channel, provenance, disabled lifecycle scripts, and disabled workspaces. npm receives empty user/global config, an isolated home/cache, and only the required GitHub OIDC/provenance context. Project npm configuration, tokens, environment proxy settings, and Node preload options are not inherited; tarball-supplied `publishConfig` is rejected by the required installation verification.
 4. Checks the registry immediately before each upload and verifies its integrity afterward. A failed npm command can represent a lost response after a successful upload, so the publisher checks the registry instead of blindly uploading again. Brief visibility delays get bounded read retries; a missing or conflicting version stops subsequent packages.
-5. Skips already published matching versions without changing their dist-tags. Before publishing a missing version, it refuses to move `latest` or `beta` backwards. Existing tag versions must also use the supported stable/beta formats. It does not automatically repair manually changed tags.
+5. Skips already published matching versions without changing their dist-tags; a version that matched in step 2 is not read again. Before publishing a missing version, it requires a dist-tags response with a supported `latest` version, for beta releases too, and refuses to move `latest` or `beta` backwards. Existing tag versions must also use the supported stable/beta formats. It does not automatically repair manually changed tags.
 
 New packages require a one-time manual first publish before joining automated releases, followed by [trusted-publisher configuration](https://docs.npmjs.com/trusted-publishers/) for `autonomys/auto-sdk`, `release.yaml`, and the `npm-publish` environment. Publish a reviewed, functional bootstrap version using a maintainer's normal npm login/2FA, then include the package in a subsequent release with a new version. Do not add a maintainer token or an automatic first-publish fallback to this workflow. npm can return HTTP 401 for an unpublished package's dist-tags even though its version endpoint returns 404; the publisher stops and provides a setup hint, rather than interpreting 401 as permission to upload. The hint is not proof the package is new: existing packages' authorization failures must also be resolved before retrying.
 
 The publisher intentionally keeps its environment isolation and small validation helpers independent of assembly and installation verification. Changes to build/assembly utilities must not silently change the code that receives publishing authority. Review equivalent policies in all release stages when updating them; this duplication keeps the privileged publisher's dependency surface small.
 
 After a partial failure, rerun the original publisher job using the **same artifact ID, manifest digest, and source commit**. Completed versions are verified and skipped; the remaining versions are published from the retained bytes. Never rebuild to resume a partially published version. If the original artifact or trusted identity record is unavailable, stop and resolve recovery explicitly. The publisher does not delete or overwrite published packages, create tags, or create GitHub releases.
+
+Publishing depends on two conditions in `release.yaml`:
+
+- **Version change.** The `plan` job publishes only when the push changes `version` in `lerna.json`. Assembly records the source commit as `gitHead` in every manifest, so the same version built from a later commit has a different integrity, which the publisher reports as a conflict. Without this gate, every ordinary merge that touches `lerna.json` would fail the release.
+- **Installation verification.** The publish job needs a successful `verify-installation` job on the same artifact ID. That job is the only check that rejects a packaged `publishConfig`; a release test fails if the dependency is removed or bypassed.
 
 ### Retry and retention rules
 
@@ -201,19 +215,22 @@ Production releases share a [queued concurrency group](https://docs.github.com/e
 
 ### Required rollout configuration
 
-Before the first production release:
+Reviewed source is the release security boundary, so these settings must stay in place. All were confirmed on 2026-12-22:
 
-- Set the repository's default workflow token permissions to **Read repository contents and packages permissions** (read-only), and disable **Allow GitHub Actions to create and approve pull requests**. Each workflow must declare only the permissions its jobs need; build, integration tests, and PR-title checks explicitly use `contents: read`.
-- Require reviewed PRs, current required checks, and **Require review from Code Owners** on `main`. Enable **Require approval of the most recent reviewable push** so the last person to push cannot supply the only approval. Enforce these rules for administrators and remove applicable bypasses: reviewed source is a security boundary.
-- Merge `.github/CODEOWNERS` into `main` and confirm its owners have write access. All files are owned by `@jim-counter`, `@EmilFattakhov`, and `@0xjeremyfrank`; one of their approvals satisfies the code-owner requirement, not all three. CODEOWNERS only takes effect for PRs targeting `main` once the file is on `main`; the protection setting alone does not assign owners or enforce their review.
-- Restrict the `npm-publish` environment to `main` only. Remove the legacy `chore-v*` allowance; old branches retain the previous release workflow. Keep required reviewers and prevent self-review during rollout. Do not remove reviewers as part of this change.
-- Confirm every package's npm trusted publisher binds to `autonomys/auto-sdk`, workflow filename `release.yaml`, and environment `npm-publish`, with direct publishing permitted. No npm token or custom OIDC exchange is needed. The old `verify-npm-trusted-publishing.js` preflight has been removed; npm handles its own token exchange.
-- Ensure artifact/log retention supports the 90-day request, and preserve the assembly summary/outputs throughout recovery. Never use the shadow pipeline's seven-day compiled or fourteen-day assembled artifacts for production recovery.
-- Merge the assembly and publisher changes before this integration. Do not bump `lerna.json` in the workflow integration PR. A manual production dry run can verify wiring before the next normal release.
+- The repository's default workflow token permissions are read-only, and Actions cannot create or approve PRs. Each workflow must still declare only the permissions its jobs need; build, integration tests, and PR-title checks explicitly use `contents: read`.
+- `main` requires one approval, code-owner review, approval of the most recent push, resolved conversations, and an up-to-date "Build all packages and run tests" check. New pushes dismiss stale approvals, and force pushes are not allowed. The rules apply to administrators, with no bypass allowances.
+- The `npm-publish` environment requires approval from `@jim-counter`, `@EmilFattakhov`, or `@0xjeremyfrank`, prevents self-review, and cannot be bypassed by administrators. Keep these reviewers during rollout.
+- Every package's npm trusted publisher binds to `autonomys/auto-sdk`, workflow filename `release.yaml`, and environment `npm-publish`, with direct publishing permitted, and its publishing access disallows tokens that bypass two-factor authentication. Repeat this for each new package. No npm token or custom OIDC exchange is needed. The old `verify-npm-trusted-publishing.js` preflight has been removed; npm handles its own token exchange.
+- Artifact and log retention is 90 days, the maximum available, which matches the production artifacts. Preserve the assembly summary/outputs throughout recovery. Never use the shadow pipeline's seven-day compiled or fourteen-day assembled artifacts for production recovery.
 
-At implementation review, `npm-publish` allowed both `main` and `chore-v*`, required reviewers, and prevented self-review. `main` required one approval and an up-to-date Build check. Code-owner review was enabled but ineffective because the repository had no CODEOWNERS file; administrator enforcement and approval of the most recent push were disabled. The default workflow token permissions were write, and Actions was allowed to create and approve PRs.
+Two steps remain before the first production release. Both depend on this workflow being on `main`:
 
-Previously, `build.yaml` had no permissions block and ran `yarn install` on same-repository PRs. PR or dependency code could therefore obtain a write-capable token and submit a PR approval that could count toward the single required review. Explicit read-only workflow permissions close that path for these workflows; the repository defaults, Actions approval restriction, code ownership, last-push approval, and administrator enforcement are also required to make reviewed source a reliable boundary. All are prerequisites before ever dropping the `npm-publish` environment reviewers. Keep those reviewers during rollout. Someone must apply and verify the repository settings; this PR documents them and does not change settings through the API.
+- **Code ownership.** `.github/CODEOWNERS` assigns every file to `@jim-counter`, `@EmilFattakhov`, and `@0xjeremyfrank`, who all have write access; one of their approvals is enough. It takes effect only once the file is on `main`. Until then, the code-owner rule has no owners to enforce.
+- **Environment branches.** `npm-publish` still allows `chore-v*` as well as `main`, because the previous release process runs from those branches. Remove `chore-v*` once this workflow is on `main`, not before. Old branches retain the previous release workflow, so leaving it allowed would let them publish.
+
+Merge the publisher changes and the v1.8.0 version bump into `main` before this integration, and do not bump `lerna.json` in the integration PR. A manual production dry run can verify wiring before the next normal release.
+
+Previously, `build.yaml` had no permissions block and ran `yarn install` on same-repository PRs. PR or dependency code could therefore obtain a write-capable token and submit a PR approval that could count toward the single required review. Explicit read-only workflow permissions close that path for these workflows, and the read-only default and Actions approval restriction close it for any workflow that omits them. All the settings above, including code ownership, are prerequisites before ever dropping the `npm-publish` environment reviewers. They are maintained by hand; no workflow applies or checks them.
 
 ## Changelog Format
 

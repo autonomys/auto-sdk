@@ -2,7 +2,6 @@
 // marked as expected errors fail the check if the inferred types are lost (e.g. any).
 import { z } from 'zod'
 import { z as zod4 } from 'zod/v4'
-import { z as otherZod } from 'zod-3.25.55'
 import { createApiDefinition, defineUnvalidatedType, StandardSchemaV1 } from '../../../src'
 
 type Name = { name: string }
@@ -39,10 +38,6 @@ const definition = createApiDefinition({
       params: zod4.object({ name: zod4.string() }),
       returns: zod4.object({ name: zod4.string() }),
     },
-    otherZod3: {
-      params: otherZod.object({ name: otherZod.string() }),
-      returns: otherZod.object({ name: otherZod.string() }),
-    },
     custom: {
       params: customNameSchema,
       returns: customNameSchema,
@@ -52,11 +47,7 @@ const definition = createApiDefinition({
       returns: defineUnvalidatedType<Name>(),
     },
   },
-  notifications: {
-    otherZod3: {
-      content: otherZod.object({ name: otherZod.string() }),
-    },
-  },
+  notifications: {},
 })
 
 createApiDefinition({
@@ -74,7 +65,6 @@ export const createTypedServer = () =>
   definition.createServer({
     zod3: (params) => ({ name: params.name.toUpperCase() }),
     zod4: (params) => ({ name: params.name.toUpperCase() }),
-    otherZod3: (params) => ({ name: params.name.toUpperCase() }),
     custom: (params) => ({ name: params.name.toUpperCase() }),
     unvalidated: (params) => ({ name: params.name.toUpperCase() }),
   })
@@ -85,7 +75,6 @@ export const callTypedClient = async () => {
   const results: Name[] = [
     await client.zod3({ name: 'test' }),
     await client.zod4({ name: 'test' }),
-    await client.otherZod3({ name: 'test' }),
     await client.custom({ name: 'test' }),
     await client.unvalidated({ name: 'test' }),
   ]
@@ -93,14 +82,7 @@ export const callTypedClient = async () => {
   // @ts-expect-error - name must be a string
   await client.zod4({ name: 1 })
   // @ts-expect-error - name must be a string
-  await client.otherZod3({ name: 1 })
-  // @ts-expect-error - name must be a string
   await client.custom({ name: 1 })
 
   return results
-}
-
-export const listenTypedNotifications = () => {
-  const client = definition.createClient({ endpoint: 'ws://localhost', callbacks: {} })
-  client.onNotification('otherZod3', (params) => params.name.toUpperCase())
 }

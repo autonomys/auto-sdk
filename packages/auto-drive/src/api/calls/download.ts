@@ -1,6 +1,8 @@
 import { ArgsWithoutPagination } from '../../utils/types'
 import { AsyncDownload, DownloadStatus } from '../models/asyncDownloads'
 import { AutoDriveApiHandler } from '../types'
+import { toApiError } from './errors'
+import { cidPathSegment, idPathSegment } from './path'
 
 export const downloadObject = async (
   api: AutoDriveApiHandler,
@@ -9,14 +11,14 @@ export const downloadObject = async (
   const ignoreBackendEncoding = query.ignoreBackendEncoding ?? true
 
   const response = await api.sendDownloadRequest(
-    `/downloads/${query.cid}?ignoreEncoding=${ignoreBackendEncoding}`,
+    `/downloads/${cidPathSegment(query.cid)}?ignoreEncoding=${ignoreBackendEncoding}`,
     {
       method: 'GET',
     },
   )
 
   if (!response.ok) {
-    throw new Error(`Failed to download file: ${response.statusText}`)
+    throw await toApiError(response, 'Failed to download file')
   }
 
   if (!response.body) {
@@ -30,12 +32,12 @@ export const createAsyncDownload = async (
   api: AutoDriveApiHandler,
   cid: string,
 ): Promise<AsyncDownload> => {
-  const response = await api.sendDownloadRequest(`/downloads/async/${cid}`, {
+  const response = await api.sendDownloadRequest(`/downloads/async/${cidPathSegment(cid)}`, {
     method: 'POST',
   })
 
   if (!response.ok) {
-    throw new Error(`Failed to create async download: ${response.statusText}`)
+    throw await toApiError(response, 'Failed to create async download')
   }
 
   return response.json() as Promise<AsyncDownload>
@@ -45,12 +47,12 @@ export const getAsyncDownload = async (
   api: AutoDriveApiHandler,
   downloadId: string,
 ): Promise<AsyncDownload> => {
-  const response = await api.sendDownloadRequest(`/downloads/async/${downloadId}`, {
+  const response = await api.sendDownloadRequest(`/downloads/async/${idPathSegment(downloadId)}`, {
     method: 'GET',
   })
 
   if (!response.ok) {
-    throw new Error(`Failed to get async download: ${response.statusText}`)
+    throw await toApiError(response, 'Failed to get async download')
   }
 
   return response.json() as Promise<AsyncDownload>
@@ -62,7 +64,7 @@ export const getAsyncDownloads = async (api: AutoDriveApiHandler): Promise<Async
   })
 
   if (!response.ok) {
-    throw new Error(`Failed to get async downloads: ${response.statusText}`)
+    throw await toApiError(response, 'Failed to get async downloads')
   }
 
   return response.json() as Promise<AsyncDownload[]>
@@ -72,28 +74,31 @@ export const dismissAsyncDownload = async (
   api: AutoDriveApiHandler,
   downloadId: string,
 ): Promise<void> => {
-  const response = await api.sendDownloadRequest(`/downloads/async/${downloadId}/dismiss`, {
-    method: 'POST',
-  })
+  const response = await api.sendDownloadRequest(
+    `/downloads/async/${idPathSegment(downloadId)}/dismiss`,
+    {
+      method: 'POST',
+    },
+  )
 
   if (!response.ok) {
-    throw new Error(`Failed to dismiss async download: ${response.statusText}`)
+    throw await toApiError(response, 'Failed to dismiss async download')
   }
 }
 export const publicDownloadUrl = (api: AutoDriveApiHandler, cid: string): string => {
-  return `${api.downloadBaseUrl}/objects/${cid}/public`
+  return `${api.baseUrl}/objects/${idPathSegment(cid)}/public`
 }
 
 export const downloadStatus = async (
   api: AutoDriveApiHandler,
   cid: string,
 ): Promise<{ status: DownloadStatus }> => {
-  const response = await api.sendDownloadRequest(`/downloads/async/${cid}/status`, {
+  const response = await api.sendDownloadRequest(`/downloads/${cidPathSegment(cid)}/status`, {
     method: 'GET',
   })
 
   if (!response.ok) {
-    throw new Error(`Failed to get download status: ${response.statusText}`)
+    throw await toApiError(response, 'Failed to get download status')
   }
 
   return response.json() as Promise<{ status: DownloadStatus }>

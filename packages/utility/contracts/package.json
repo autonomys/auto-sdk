@@ -1,6 +1,6 @@
 {
   "name": "@autonomys/contracts",
-  "version": "1.6.16",
+  "version": "1.7.0",
   "license": "MIT",
   "main": "dist/index.js",
   "repository": {
@@ -24,7 +24,7 @@
     "README.md"
   ],
   "devDependencies": {
-    "eslint": "^10.10.0",
+    "eslint": "^10.16.0",
     "ts-node": "^10.9.2",
     "typescript": "^5.9.3"
   },

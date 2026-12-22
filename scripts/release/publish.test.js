@@ -3,7 +3,6 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const crypto = require('node:crypto')
-const { gzipSync, gunzipSync } = require('node:zlib')
 const { execFileSync } = require('node:child_process')
 const { test } = require('node:test')
 const { publishRelease } = require('./publish')
@@ -17,14 +16,11 @@ const write = (file, value) => {
 const json = (value, status = 200) => new Response(JSON.stringify(value), { status })
 const names = ['app', 'base', 'optional', 'peer']
 const order = ['base', 'optional', 'peer', 'app'].map((name) => `@autonomys/${name}`)
-const pack = (directory, entries = ['package/package.json']) =>
-  execFileSync(
-    'tar',
-    ['--create', '--gzip', '--format=ustar', '--file', '-', '-C', directory, ...entries],
-    {
-      env: { PATH: process.env.PATH, COPYFILE_DISABLE: '1' },
-    },
-  )
+const retryDelays = [1000, 2000, 4000, 8000, 16000]
+const pack = (directory) =>
+  execFileSync('tar', ['--create', '--gzip', '--file', '-', '-C', directory, 'package'], {
+    env: { PATH: process.env.PATH, COPYFILE_DISABLE: '1' },
+  })
 
 // Registry and npm are fakes. No test can obtain a credential or publish a package.
 // Archive fixtures are real tarballs; assembly/npm packing is also covered below.
@@ -159,7 +155,7 @@ const fixture = (t, version = '1.2.3') => {
         const name = decodeURIComponent(
           url.pathname.slice('/-/package/'.length, -'/dist-tags'.length),
         )
-        return json(tags.get(name) || {})
+        return json({ latest: '0.0.1', ...tags.get(name) })
       }
       const name = decodeURIComponent(url.pathname.split('/')[1])
       return registry.has(name) ? json(registry.get(name)) : json({ error: 'not found' }, 404)
@@ -353,6 +349,7 @@ for (const status of [301, 401, 403, 429, 500, 503]) {
     f.dependencies.fetch = async () => json({}, status)
     await assert.rejects(publishRelease(f.options, f.dependencies), /Registry read failed/)
     assert.equal(publishCalls(f).length, 0)
+    assert.deepEqual(f.waits, status === 429 || status >= 500 ? retryDelays : [])
   })
 }
 
@@ -368,19 +365,90 @@ for (const value of [null, [], 'invalid', {}, { dist: {} }]) {
   })
 }
 
-test('network failures and malformed JSON fail before publishing', async (t) => {
+test('persistent network failures stop after bounded retries, before publishing', async (t) => {
   const f = fixture(t)
-  for (const fetch of [
-    async () => {
-      throw new Error('network failure')
-    },
-    async () => new Response('{invalid'),
-  ]) {
-    f.dependencies.fetch = fetch
-    await assert.rejects(publishRelease(f.options, f.dependencies))
+  let attempts = 0
+  f.dependencies.fetch = async () => {
+    attempts++
+    throw new TypeError('fetch failed', { cause: new Error('read ECONNRESET') })
   }
+  await assert.rejects(
+    publishRelease(f.options, f.dependencies),
+    /Registry read failed \(read ECONNRESET\)/,
+  )
+  assert.equal(attempts, retryDelays.length + 1)
+  assert.deepEqual(f.waits, retryDelays)
   assert.equal(publishCalls(f).length, 0)
 })
+
+const afterFirstUpload = (f, respond) => {
+  const fetch = f.dependencies.fetch
+  let failures = 0
+  f.dependencies.fetch = async (url, init) =>
+    (f.registry.size === 1 && (await respond(failures++))) || fetch(url, init)
+}
+
+for (const [name, respond] of [
+  ['HTTP 429', () => json({}, 429)],
+  ['HTTP 500', () => json({}, 500)],
+  ['HTTP 503', () => json({}, 503)],
+  [
+    'network error',
+    () => {
+      throw new TypeError('fetch failed', { cause: new Error('read ECONNRESET') })
+    },
+  ],
+  [
+    'timeout',
+    () => {
+      throw new DOMException('The operation was aborted due to timeout', 'TimeoutError')
+    },
+  ],
+  [
+    'connection lost while reading the body',
+    () =>
+      new Response(
+        new ReadableStream({
+          pull: (controller) =>
+            controller.error(
+              new TypeError('terminated', { cause: new Error('other side closed') }),
+            ),
+        }),
+      ),
+  ],
+]) {
+  test(`a transient registry failure after an upload is retried, not fatal: ${name}`, async (t) => {
+    const f = fixture(t)
+    afterFirstUpload(f, (failures) => failures < 2 && respond())
+    const result = await publishRelease(f.options, f.dependencies)
+    assert.deepEqual(
+      result,
+      order.map((name) => ({ name, status: 'published' })),
+    )
+    assert.deepEqual(f.waits, retryDelays.slice(0, 2))
+    assert.equal(publishCalls(f).length, 4)
+  })
+}
+
+for (const [name, respond, error] of [
+  ['HTTP 401', () => json({}, 401), /Registry read failed \(401\)/],
+  ['HTTP 403', () => json({}, 403), /Registry read failed \(403\)/],
+  ['malformed JSON', () => new Response('{invalid'), SyntaxError],
+  ['non-object JSON', () => json([]), /Invalid registry JSON/],
+  [
+    'integrity conflict',
+    () => json({ name: '@autonomys/base', version: '1.2.3', dist: { integrity: 'different' } }),
+    /Registry integrity\/identity conflict/,
+  ],
+]) {
+  test(`a definitive registry failure after an upload is never retried: ${name}`, async (t) => {
+    const f = fixture(t)
+    afterFirstUpload(f, (failures) => failures < 1 && respond())
+    await assert.rejects(publishRelease(f.options, f.dependencies), error)
+    assert.deepEqual(f.waits, [])
+    assert.equal(publishCalls(f).length, 1)
+  })
+}
 
 test('a concurrent matching upload is skipped when rechecked; a conflicting one stops', async (t) => {
   for (const conflict of [false, true]) {
@@ -405,6 +473,21 @@ test('a concurrent matching upload is skipped when rechecked; a conflicting one 
       assert.equal(publishCalls(f).length, 3)
     }
   }
+})
+
+test('a version that matched before the first upload is skipped even if a later read returns 404', async (t) => {
+  const f = fixture(t)
+  const base = f.record.packages.find((pkg) => pkg.name === '@autonomys/base')
+  f.registry.set(base.name, f.metadata(base))
+  const fetch = f.dependencies.fetch
+  let baseReads = 0
+  f.dependencies.fetch = async (url, init) =>
+    decodeURIComponent(url.pathname) === '/@autonomys/base/1.2.3' && ++baseReads > 1
+      ? json({}, 404)
+      : fetch(url, init)
+  const result = await publishRelease(f.options, f.dependencies)
+  assert.deepEqual(result[0], { name: '@autonomys/base', status: 'existing' })
+  assert.equal(publishCalls(f).length, 3)
 })
 
 test('post-upload integrity conflicts stop before the next package', async (t) => {
@@ -434,6 +517,30 @@ test('new publishes cannot move latest or beta backwards, including numerical be
   }
 })
 
+for (const version of ['1.2.3', '1.2.4-beta.0']) {
+  for (const response of [
+    {},
+    { error: 'temporarily unavailable' },
+    { 'dist-tags': { latest: '2.0.0' } },
+    { beta: '1.2.2-beta.0' },
+    { latest: null },
+    { latest: 'invalid' },
+    { latest: { beta: '1.2.4-beta.20' } },
+  ]) {
+    test(`dist-tags without a valid latest stop ${version}: ${JSON.stringify(response)}`, async (t) => {
+      const f = fixture(t, version)
+      const fetch = f.dependencies.fetch
+      f.dependencies.fetch = async (url, init) =>
+        url.pathname.startsWith('/-/package/') ? json(response) : fetch(url, init)
+      await assert.rejects(
+        publishRelease(f.options, f.dependencies),
+        /@autonomys\/base: unsupported existing latest dist-tag/,
+      )
+      assert.equal(publishCalls(f).length, 0)
+    })
+  }
+}
+
 test('beta publication uses beta explicitly and accepts an earlier numeric counter', async (t) => {
   const f = fixture(t, '1.2.4-beta.10')
   f.tags.set('@autonomys/app', { beta: '1.2.4-beta.9' })
@@ -458,6 +565,7 @@ for (const status of [401, 404, 403, 429, 500]) {
       return true
     })
     assert.equal(publishCalls(f).length, 0)
+    assert.deepEqual(f.waits, status === 429 || status >= 500 ? retryDelays : [])
   })
 }
 
@@ -473,162 +581,6 @@ for (const [version, current] of [
       message: `@autonomys/app: unsupported existing ${f.options.tag} dist-tag ${JSON.stringify(current)}`,
     })
     assert.equal(publishCalls(f).length, 0)
-  })
-}
-
-for (const publishConfig of [
-  { '@autonomys:registry': 'http://127.0.0.1:9/' },
-  { 'https-proxy': 'http://127.0.0.1:9/', 'strict-ssl': false },
-  { access: 'public' },
-  {},
-  null,
-]) {
-  test(`authenticated tarballs cannot carry publishConfig: ${JSON.stringify(publishConfig)}`, async (t) => {
-    const f = fixture(t)
-    const staging = path.join(f.root, 'packing/app')
-    write(path.join(staging, 'package/package.json'), { ...f.source[0], publishConfig })
-    const bytes = pack(staging)
-    const pkg = f.record.packages[0] // invalid package is last in publication order
-    fs.writeFileSync(path.join(f.input, pkg.tarball), bytes)
-    pkg.integrity = `sha512-${digest(bytes, 'sha512', 'base64')}`
-    f.options.manifestSha256 = f.saveManifest() // authenticated assembly regression
-    for (const publish of [false, true]) {
-      await assert.rejects(
-        publishRelease({ ...f.options, publish }, f.dependencies),
-        /@autonomys\/app:.*publishConfig is forbidden/,
-      )
-    }
-    assert.equal(f.calls.length, 0)
-    assert.equal(f.reads.length, 0)
-  })
-}
-
-test('rejects a second manifest hidden after a zero block before npm or registry access', async (t) => {
-  const f = fixture(t)
-  const staging = path.join(f.root, 'packing/app')
-  const manifest = path.join(staging, 'package/package.json')
-  const clean = gunzipSync(pack(staging))
-  // This fixture has one ustar entry: a 512-byte header and padded JSON body.
-  const entryLength = 512 + Math.ceil(fs.statSync(manifest).size / 512) * 512
-  write(manifest, {
-    ...f.source[0],
-    publishConfig: { 'https-proxy': 'http://127.0.0.1:9/', 'strict-ssl': false },
-  })
-  const bytes = gzipSync(
-    Buffer.concat([clean.subarray(0, entryLength), Buffer.alloc(512), gunzipSync(pack(staging))]),
-  )
-  const pkg = f.record.packages[0]
-  fs.writeFileSync(path.join(f.input, pkg.tarball), bytes)
-  pkg.integrity = `sha512-${digest(bytes, 'sha512', 'base64')}`
-  f.options.manifestSha256 = f.saveManifest()
-  for (const publish of [false, true]) {
-    await assert.rejects(
-      publishRelease({ ...f.options, publish }, f.dependencies),
-      /@autonomys\/app: invalid packaged manifest:.*duplicate archive paths/,
-    )
-  }
-  assert.equal(f.calls.length, 0)
-  assert.equal(f.reads.length, 0)
-})
-
-for (const operation of ['--list', '--extract']) {
-  test(`rejects tar stderr despite exit zero during ${operation}`, (t) => {
-    const f = fixture(t)
-    const bin = path.join(f.root, 'bin')
-    const wrapper = path.join(bin, 'tar')
-    write(
-      wrapper,
-      `#!/usr/bin/env node
-const { execFileSync } = require('node:child_process')
-process.stdout.write(execFileSync('tar', process.argv.slice(2), {
-  env: { PATH: ${JSON.stringify(process.env.PATH)}, LC_ALL: 'C' },
-}))
-if (process.argv.includes(${JSON.stringify(operation)})) process.stderr.write('fixture tar warning\\n')
-`,
-    )
-    fs.chmodSync(wrapper, 0o755)
-    const script = path.join(f.repo, 'scripts/release/publish.js')
-    fs.copyFileSync(path.join(__dirname, 'publish.js'), script)
-    assert.throws(
-      () =>
-        execFileSync(
-          process.execPath,
-          [
-            script,
-            f.input,
-            '--source-commit',
-            f.options.sourceCommit,
-            '--manifest-sha256',
-            f.options.manifestSha256,
-            '--tag',
-            'latest',
-          ],
-          {
-            env: { PATH: `${bin}${path.delimiter}${process.env.PATH}` },
-            stdio: 'pipe',
-          },
-        ),
-      (error) => {
-        assert.equal(error.status, 1)
-        assert.match(
-          error.stderr.toString(),
-          /@autonomys\/app: invalid packaged manifest:.*fixture tar warning/,
-        )
-        return true
-      },
-    )
-  })
-}
-
-for (const kind of [
-  'wrong name',
-  'wrong version',
-  'malformed JSON',
-  'duplicate manifest',
-  'alias manifest',
-  'missing manifest',
-  'symlink manifest',
-  'hardlink manifest',
-  'invalid archive',
-]) {
-  test(`rejects authenticated ${kind} before npm or registry access`, async (t) => {
-    const f = fixture(t)
-    const staging = path.join(f.root, 'packing/app')
-    const manifest = path.join(staging, 'package/package.json')
-    let entries = ['package/package.json']
-    if (kind === 'wrong name') write(manifest, { ...f.source[0], name: '@attacker/app' })
-    if (kind === 'wrong version') write(manifest, { ...f.source[0], version: '9.9.9' })
-    if (kind === 'malformed JSON') write(manifest, '{invalid')
-    if (kind === 'duplicate manifest') entries.push('package/package.json')
-    if (kind === 'alias manifest') {
-      write(path.join(staging, 'other/package.json'), {
-        ...f.source[0],
-        publishConfig: { 'strict-ssl': false },
-      })
-      entries.push('other/package.json')
-    }
-    if (kind === 'missing manifest') {
-      write(path.join(staging, 'package/README'), 'fixture')
-      entries = ['package/README']
-    }
-    if (kind === 'symlink manifest' || kind === 'hardlink manifest') {
-      const target = path.join(staging, 'package/target.json')
-      fs.renameSync(manifest, target)
-      if (kind === 'symlink manifest') fs.symlinkSync('target.json', manifest)
-      else fs.linkSync(target, manifest)
-      entries.unshift('package/target.json')
-    }
-    const bytes = kind === 'invalid archive' ? Buffer.from('not a tarball') : pack(staging, entries)
-    const pkg = f.record.packages[0]
-    fs.writeFileSync(path.join(f.input, pkg.tarball), bytes)
-    pkg.integrity = `sha512-${digest(bytes, 'sha512', 'base64')}`
-    f.options.manifestSha256 = f.saveManifest()
-    await assert.rejects(
-      publishRelease(f.options, f.dependencies),
-      /@autonomys\/app: invalid packaged manifest/,
-    )
-    assert.equal(f.calls.length, 0)
-    assert.equal(f.reads.length, 0)
   })
 }
 

@@ -15,6 +15,9 @@ const compat = new FlatCompat({
   allConfig: js.configs.all,
 })
 
+const RPC_ZOD_MESSAGE =
+  '@autonomys/rpc ships without zod. Accept schemas through the Standard Schema types instead.'
+
 export default defineConfig([
   globalIgnores([
     '**/node_modules',
@@ -58,6 +61,18 @@ export default defineConfig([
       'spaced-comment': 'error',
       quotes: ['error', 'single', { avoidEscape: true }],
       'no-duplicate-imports': 'error',
+    },
+  },
+  {
+    files: ['packages/utility/rpc/src/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [{ name: 'zod', message: RPC_ZOD_MESSAGE }],
+          patterns: [{ group: ['zod/*'], message: RPC_ZOD_MESSAGE }],
+        },
+      ],
     },
   },
 ])

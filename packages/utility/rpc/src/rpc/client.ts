@@ -42,15 +42,18 @@ export const createRpcClient = ({
   }
 
   let onMessageCallbacks: ClientRPCListener[] = []
+  // Starts at random so generated ids are unlikely to match ids supplied by callers
+  let nextId = randomId()
 
   const send = async (message: MessageQuery) => {
-    const id = message.id ?? randomId()
+    const id = message.id ?? nextId++
     const messageWithID = { ...message, id }
 
     return new Promise<MessageResponse>((resolve, reject) => {
+      const data = JSON.stringify(messageWithID)
       const cb = (event: MessageResponse) => {
         try {
-          if (event.id === id) {
+          if (event?.id === id) {
             off(cb)
             resolve(event)
           }
@@ -60,7 +63,10 @@ export const createRpcClient = ({
       }
       on(cb)
 
-      ws.send(JSON.stringify(messageWithID))
+      ws.send(data).catch((error) => {
+        off(cb)
+        reject(error)
+      })
     })
   }
 

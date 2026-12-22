@@ -9,12 +9,11 @@ import { createWsServer } from '../ws/server'
 import {
   CreateRpcServerParams,
   MessageResponseQuery,
-  messageSchema,
   RpcHandler,
   RpcResponse,
   RpcServer,
 } from './types'
-import { errorResponse, RpcError, wrapResponse } from './utils'
+import { errorResponse, isMessage, RpcError, wrapResponse } from './utils'
 
 const isWsServer = (server: unknown): server is WsServer => {
   return typeof server === 'object' && server !== null && 'broadcastMessage' in server
@@ -52,21 +51,30 @@ export const createRpcServer = (params: CreateRpcServerParams = {}): RpcServer =
     send: (msg: string) => void
     connection?: connection
   }) => {
-    // Parse the message to ensure it matches the base schema
-    const parsedMessage = messageSchema.safeParse(object)
-    if (!parsedMessage.success) {
+    if (!isMessage(object)) {
       send(JSON.stringify({ error: 'JSON message does not match RPC base schema' }))
       return
     }
+    const { method, params, id: messageId } = object
 
-    const sendMessageWithId = (message: MessageResponseQuery) => {
-      send(JSON.stringify(wrapResponse(message, parsedMessage.data.id)))
+    const sendResponse = (message: MessageResponseQuery, id: number | undefined) => {
+      let serialized: string
+      try {
+        serialized = JSON.stringify(wrapResponse(message, id))
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error)
+        serialized = JSON.stringify(
+          wrapResponse(
+            errorResponse(RpcError.Code.InternalError, `Failed to serialize response: ${reason}`),
+            id,
+          ),
+        )
+      }
+      send(serialized)
     }
 
     // Find the handler for the message
-    const handler = handlers.find(
-      (handler) => parsedMessage.data.method === handler.method,
-    )?.handler
+    const handler = handlers.find((handler) => method === handler.method)?.handler
     if (!handler) {
       send(
         JSON.stringify(
@@ -75,7 +83,7 @@ export const createRpcServer = (params: CreateRpcServerParams = {}): RpcServer =
               error: { code: 404, message: 'Method not found' },
               jsonrpc: '2.0',
             },
-            parsedMessage.data.id,
+            messageId,
           ),
         ),
       )
@@ -93,17 +101,15 @@ export const createRpcServer = (params: CreateRpcServerParams = {}): RpcServer =
     // Handle the message and send the response if it exists
     const response = await safeExecute(
       async () =>
-        await handler(parsedMessage.data.params, {
+        await handler(params, {
           send,
           connection,
-          messageId: parsedMessage.data.id,
+          messageId,
         }),
     ).catch(catchError)
 
-    if (parsedMessage.data.id && response) {
-      sendMessageWithId(response)
-    } else if (response) {
-      send(JSON.stringify(wrapResponse(response, undefined)))
+    if (response) {
+      sendResponse(response, messageId)
     }
   }
 
@@ -116,7 +122,7 @@ export const createRpcServer = (params: CreateRpcServerParams = {}): RpcServer =
         return
       }
 
-      handleMessage({ object, send: (msg) => connection.sendUTF(msg), connection })
+      await handleMessage({ object, send: (msg) => connection.sendUTF(msg), connection })
     } catch {
       connection.sendUTF(JSON.stringify({ error: 'Unknown error' }))
       return
@@ -139,7 +145,7 @@ export const createRpcServer = (params: CreateRpcServerParams = {}): RpcServer =
         return
       }
 
-      handleMessage({ object, send: (msg) => res.end(msg) })
+      await handleMessage({ object, send: (msg) => res.end(msg) })
     } catch {
       res.writeHead(500, { 'Content-Type': 'application/json' })
       res.end(JSON.stringify({ error: 'Unknown error' }))
