@@ -196,135 +196,125 @@ function getNextVersion(currentVersion, bumpType = 'patch') {
  * Generate a changelog from merged PRs between two tags
  */
 async function generateChangelogBetweenTags(startTag, endTag, version) {
-  try {
-    // Get all merged PRs between the two tags
-    const dateQuery = startTag
-      ? ` merged:${startTag.date.toISOString()}..${endTag ? endTag.date.toISOString() : '*'}`
-      : ''
+  // Get all merged PRs between the two tags
+  const dateQuery = startTag
+    ? ` merged:${startTag.date.toISOString()}..${endTag ? endTag.date.toISOString() : '*'}`
+    : ''
 
-    const query = `repo:${config.owner}/${config.repo} is:pr is:merged${dateQuery}`
+  const query = `repo:${config.owner}/${config.repo} is:pr is:merged${dateQuery}`
 
-    console.log(`Fetching PRs with query: ${query}`)
+  console.log(`Fetching PRs with query: ${query}`)
 
-    const searchResults = { items: [] }
-    for (let page = 1; ; page++) {
-      const { data } = await octokit.search.issuesAndPullRequests({
-        q: query,
-        per_page: 100,
-        page,
-      })
-      if (data.incomplete_results || data.total_count > 1000)
-        throw new Error(
-          'GitHub search cannot return the complete release history; review notes manually',
-        )
-      searchResults.items.push(...data.items)
-      if (data.items.length < 100 || searchResults.items.length === data.total_count) break
-    }
-
-    // If no PRs found, return empty changelog
-    if (searchResults.items.length === 0) {
-      console.warn('No PRs found in this time period.')
-      const date = new Date().toISOString().split('T')[0]
-
-      if (version) {
-        return `## [${version}] - ${date}\n\nNo changes in this version.\n\n`
-      } else {
-        return `## [Unreleased]\n\nNo unreleased changes yet.\n\n`
-      }
-    }
-
-    // Group PRs by category
-    const categorizedPRs = {}
-
-    for (const pr of searchResults.items) {
-      // Determine category from PR labels
-      let category = 'chore' // Default category
-
-      for (const label of pr.labels) {
-        if (config.labelToCategory[label.name.toLowerCase()]) {
-          category = config.labelToCategory[label.name.toLowerCase()]
-          break
-        }
-      }
-
-      // Extract the conventional commit type if present in the PR title
-      const conventionalMatch = pr.title.match(
-        /^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\(.+\))?:/i,
+  const searchResults = { items: [] }
+  for (let page = 1; ; page++) {
+    const { data } = await octokit.search.issuesAndPullRequests({
+      q: query,
+      per_page: 100,
+      page,
+    })
+    if (data.incomplete_results || data.total_count > 1000)
+      throw new Error(
+        'GitHub search did not return the complete release history; CHANGELOG.md was not changed',
       )
-      if (conventionalMatch) {
-        category = conventionalMatch[1].toLowerCase()
-      }
+    searchResults.items.push(...data.items)
+    if (data.items.length < 100 || searchResults.items.length === data.total_count) break
+  }
 
-      if (!categorizedPRs[category]) {
-        categorizedPRs[category] = []
-      }
-
-      // Add the PR to its category
-      categorizedPRs[category].push({
-        title: pr.title,
-        number: pr.number,
-        url: pr.html_url,
-        author: pr.user.login,
-        authorUrl: pr.user.html_url,
-      })
-    }
-
-    // Generate the markdown
-    let markdown = ''
+  // If no PRs found, return empty changelog
+  if (searchResults.items.length === 0) {
+    console.warn('No PRs found in this time period.')
+    const date = new Date().toISOString().split('T')[0]
 
     if (version) {
-      const date = endTag
-        ? endTag.date.toISOString().split('T')[0]
-        : new Date().toISOString().split('T')[0]
-      markdown += `## [${version}] - ${date}\n\n`
+      return `## [${version}] - ${date}\n\nNo changes in this version.\n\n`
     } else {
-      markdown += `## [Unreleased]\n\n`
-    }
-
-    // Add each category and its PRs
-    let hasEntries = false
-    for (const [category, title] of Object.entries(config.categories)) {
-      const prs = categorizedPRs[category] || []
-
-      if (prs.length > 0) {
-        hasEntries = true
-        markdown += `${title}\n\n`
-
-        for (const pr of prs) {
-          // Clean the PR title
-          let cleanTitle = pr.title
-          if (cleanTitle.startsWith(`${category}:`)) {
-            cleanTitle = cleanTitle.substring(category.length + 1).trim()
-          }
-          if (cleanTitle.startsWith(`${category}(`)) {
-            const closingParenIndex = cleanTitle.indexOf('):')
-            if (closingParenIndex !== -1) {
-              cleanTitle = cleanTitle.substring(closingParenIndex + 2).trim()
-            }
-          }
-
-          markdown += `- ${cleanTitle} ([#${pr.number}](${pr.url})) [@${pr.author}](${pr.authorUrl})\n`
-        }
-
-        markdown += '\n'
-      }
-    }
-
-    // If no categorized PRs found, add a note
-    if (!hasEntries) {
-      markdown += `No categorized changes in this version.\n\n`
-    }
-
-    return markdown
-  } catch (error) {
-    console.error('Error generating changelog from PRs:', error.message)
-
-    if (version) {
-      return `## [${version}] - ${new Date().toISOString().split('T')[0]}\n\n### Note\n\nUnable to generate detailed changelog due to API error.\n\n`
-    } else {
-      return `## [Unreleased]\n\n### Note\n\nUnable to generate detailed changelog due to API error.\n\n`
+      return `## [Unreleased]\n\nNo unreleased changes yet.\n\n`
     }
   }
+
+  // Group PRs by category
+  const categorizedPRs = {}
+
+  for (const pr of searchResults.items) {
+    // Determine category from PR labels
+    let category = 'chore' // Default category
+
+    for (const label of pr.labels) {
+      if (config.labelToCategory[label.name.toLowerCase()]) {
+        category = config.labelToCategory[label.name.toLowerCase()]
+        break
+      }
+    }
+
+    // Extract the conventional commit type if present in the PR title
+    const conventionalMatch = pr.title.match(
+      /^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\(.+\))?:/i,
+    )
+    if (conventionalMatch) {
+      category = conventionalMatch[1].toLowerCase()
+    }
+
+    if (!categorizedPRs[category]) {
+      categorizedPRs[category] = []
+    }
+
+    // Add the PR to its category
+    categorizedPRs[category].push({
+      title: pr.title,
+      number: pr.number,
+      url: pr.html_url,
+      author: pr.user.login,
+      authorUrl: pr.user.html_url,
+    })
+  }
+
+  // Generate the markdown
+  let markdown = ''
+
+  if (version) {
+    const date = endTag
+      ? endTag.date.toISOString().split('T')[0]
+      : new Date().toISOString().split('T')[0]
+    markdown += `## [${version}] - ${date}\n\n`
+  } else {
+    markdown += `## [Unreleased]\n\n`
+  }
+
+  // Add each category and its PRs
+  let hasEntries = false
+  for (const [category, title] of Object.entries(config.categories)) {
+    const prs = categorizedPRs[category] || []
+
+    if (prs.length > 0) {
+      hasEntries = true
+      markdown += `${title}\n\n`
+
+      for (const pr of prs) {
+        // Clean the PR title
+        let cleanTitle = pr.title
+        if (cleanTitle.startsWith(`${category}:`)) {
+          cleanTitle = cleanTitle.substring(category.length + 1).trim()
+        }
+        if (cleanTitle.startsWith(`${category}(`)) {
+          const closingParenIndex = cleanTitle.indexOf('):')
+          if (closingParenIndex !== -1) {
+            cleanTitle = cleanTitle.substring(closingParenIndex + 2).trim()
+          }
+        }
+
+        markdown += `- ${cleanTitle} ([#${pr.number}](${pr.url})) [@${pr.author}](${pr.authorUrl})\n`
+      }
+
+      markdown += '\n'
+    }
+  }
+
+  // If no categorized PRs found, add a note
+  if (!hasEntries) {
+    markdown += `No categorized changes in this version.\n\n`
+  }
+
+  return markdown
 }
 
 /**

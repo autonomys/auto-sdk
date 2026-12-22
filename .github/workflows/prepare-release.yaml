@@ -60,6 +60,8 @@ jobs:
           PREVIOUS_VERSION=$(node -p 'require("./lerna.json").version')
           RELEASE_VERSION=$(node scripts/release/workflow.js next-version)
           yarn lerna version "$RELEASE_VERSION" --yes --force-publish --no-push --no-git-tag-version --ignore-scripts
+          # Lerna formats lerna.json only when it commits.
+          yarn prettier --write lerna.json
           PREVIOUS_VERSION="$PREVIOUS_VERSION" RELEASE_VERSION="$RELEASE_VERSION" yarn changelog
       - name: Export only release proposal data
         run: node scripts/release/proposal.js export "$RUNNER_TEMP/release-proposal"

@@ -352,6 +352,82 @@ exports.Octokit = class {
   assert.equal(fs.readFileSync(path.join(f.repo, 'CHANGELOG.md'), 'utf8'), notes)
 })
 
+test('changelog preparation fails and keeps existing notes when GitHub search fails or is incomplete', (t) => {
+  const f = fixture(t, '1.2.4')
+  const script = path.join(f.repo, 'scripts/generate-pr-changelog.js')
+  fs.copyFileSync(path.join(__dirname, '../generate-pr-changelog.js'), script)
+  write(path.join(f.repo, 'node_modules/@octokit/rest/package.json'), {
+    name: '@octokit/rest',
+    type: 'commonjs',
+    main: 'index.js',
+  })
+  const changelog = path.join(f.repo, 'CHANGELOG.md')
+  const notes = '# Changelog\n\n## [1.2.3]\n\nReviewed notes\n'
+  const complete = '{ data: { total_count: 0, items: [] } }'
+  for (const [search, expected] of [
+    [
+      'return { data: { total_count: 2, incomplete_results: true, items: [] } }',
+      /complete release/,
+    ],
+    ['return { data: { total_count: 1001, items: [] } }', /complete release/],
+    ["throw new Error('search unavailable')", /search unavailable/],
+    [`if (!q.endsWith('..*')) return ${complete}; throw new Error('first search')`, /first search/],
+    [
+      `if (q.endsWith('..*')) return ${complete}; throw new Error('second search')`,
+      /second search/,
+    ],
+  ]) {
+    write(
+      path.join(f.repo, 'node_modules/@octokit/rest/index.js'),
+      `
+exports.Octokit = class {
+  repos = {
+    listTags: async () => ({ data: [
+      { name: 'v1.2.3', commit: { sha: 'current' } },
+      { name: 'v1.2.2', commit: { sha: 'previous' } },
+    ] }),
+    getCommit: async () => ({ data: { commit: { author: { date: '2026-10-01T00:00:00Z' } } } }),
+  }
+  search = { issuesAndPullRequests: async ({ q }) => { ${search} } }
+}
+`,
+    )
+    write(changelog, notes)
+    assert.throws(
+      () =>
+        execFileSync(process.execPath, [script], {
+          cwd: f.repo,
+          env: {
+            PATH: process.env.PATH,
+            GITHUB_TOKEN: 'fixture-only',
+            PREVIOUS_VERSION: '1.2.3',
+            RELEASE_VERSION: '1.2.4',
+          },
+          stdio: 'pipe',
+        }),
+      expected,
+    )
+    assert.equal(fs.readFileSync(changelog, 'utf8'), notes)
+  }
+})
+
+test('release preparation formats lerna.json between the version bump and the export', () => {
+  const workflow = fs.readFileSync(
+    path.join(__dirname, '../../.github/workflows/prepare-release.yaml'),
+    'utf8',
+  )
+  const positions = [
+    /^ +yarn lerna version /m,
+    /^ +yarn prettier --write lerna\.json$/m,
+    /proposal\.js export /,
+  ].map((command) => workflow.search(command))
+  assert.ok(!positions.includes(-1), 'Expected version, format and export commands')
+  assert.deepEqual(
+    positions,
+    [...positions].sort((a, b) => a - b),
+  )
+})
+
 const releaseWorkflow = fs.readFileSync(
   path.join(__dirname, '../../.github/workflows/release.yaml'),
   'utf8',
