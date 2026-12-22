@@ -7,11 +7,12 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const crypto = require('node:crypto')
-const { execFileSync, spawnSync } = require('node:child_process')
+const { execFileSync } = require('node:child_process')
 const { parseArgs } = require('node:util')
 const { setTimeout: sleep } = require('node:timers/promises')
 
 const REGISTRY = 'https://registry.npmjs.org/'
+const RETRY_DELAYS = [1000, 2000, 4000, 8000, 16000]
 const hash = (bytes, algorithm, encoding) =>
   crypto.createHash(algorithm).update(bytes).digest(encoding)
 const integrity = (bytes) => `sha512-${hash(bytes, 'sha512', 'base64')}`
@@ -21,51 +22,6 @@ const readFile = (file) => {
   return fs.readFileSync(file)
 }
 const git = (repo, args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8' }).trim()
-
-// Use the runner's tar implementation, not a custom archive parser. Nothing is
-// extracted to disk or executed, and tar receives no credentials or TAR_OPTIONS.
-const verifyPackagedManifest = (file, source) => {
-  const tar = (args) => {
-    // node-tar can read past a zero block. Inspect those entries too, and never
-    // accept a partial or ambiguous read just because system tar exits zero.
-    const result = spawnSync('tar', ['--ignore-zeros', '--file', file, ...args], {
-      env: { PATH: process.env.PATH, LC_ALL: 'C' },
-      encoding: 'utf8',
-      maxBuffer: 4 * 1024 * 1024,
-      timeout: 30_000,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    })
-    if (result.error) throw result.error
-    if (result.status !== 0 || result.stderr)
-      throw new Error(`tar inspection failed (${result.signal || result.status}): ${result.stderr}`)
-    return result.stdout
-  }
-  try {
-    const entries = tar(['--list', '--gzip']).replace(/\n$/, '').split('\n')
-    // npm strips the first path component. Require the assembler's canonical
-    // package/ paths so aliases or duplicate manifests cannot disagree with npm.
-    const paths = entries.map((entry) => entry.replace(/\/$/, ''))
-    if (
-      new Set(paths).size !== paths.length ||
-      !entries.includes('package/package.json') ||
-      paths.some(
-        (entry) =>
-          !entry.startsWith('package/') ||
-          /[\\\x00-\x1f\x7f]/.test(entry) ||
-          entry.split('/').some((part) => !part || part === '.' || part === '..') ||
-          (entry.toLowerCase() === 'package/package.json' && entry !== 'package/package.json'),
-      )
-    )
-      throw new Error('Noncanonical or duplicate archive paths, or missing package/package.json')
-    const manifest = JSON.parse(tar(['--extract', '--gzip', '--to-stdout', 'package/package.json']))
-    if (!manifest || manifest.name !== source.name || manifest.version !== source.version)
-      throw new Error('Packaged name/version does not match committed source')
-    if (Object.hasOwn(manifest, 'publishConfig'))
-      throw new Error('Packaged publishConfig is forbidden')
-  } catch (cause) {
-    throw new Error(`${source.name}: invalid packaged manifest: ${cause.message}`, { cause })
-  }
-}
 
 // Deliberately a narrow release policy, not a general SemVer implementation.
 // Supported channels are X.Y.Z -> latest and X.Y.Z-beta.N -> beta.
@@ -172,7 +128,6 @@ const prepareRelease = ({ repo, input, sourceCommit, manifestSha256, tag }, temp
       throw new Error(`Tarball integrity mismatch: ${pkg.name}`)
     const file = path.join(temporary, tarball)
     fs.writeFileSync(file, payload, { flag: 'wx', mode: 0o400 })
-    verifyPackagedManifest(file, source)
     return {
       name: pkg.name,
       version,
@@ -242,27 +197,46 @@ const npmEnvironment = (temporary, env) => ({
   NPM_CONFIG_CACHE: path.join(temporary, 'cache'),
 })
 
-// Public registry reads do not receive credentials. Only 404 means absent;
-// network, authorization, rate-limit, server, redirect, and JSON errors stop the run.
-const registryJson = async (relative, fetch) => {
-  const response = await fetch(new URL(relative, REGISTRY), {
-    redirect: 'error',
-    headers: { accept: 'application/json', 'cache-control': 'no-cache' },
-    signal: AbortSignal.timeout(30_000),
-  })
-  if (response.status === 404) return undefined
-  if (response.status !== 200)
-    throw Object.assign(new Error(`Registry read failed (${response.status}): ${relative}`), {
-      status: response.status,
+// Public registry reads do not receive credentials. Only 404 means absent.
+const readRegistry = async (relative, fetch) => {
+  const failed = (reason, details) =>
+    Object.assign(new Error(`Registry read failed (${reason}): ${relative}`), details)
+  let status, body
+  try {
+    const response = await fetch(new URL(relative, REGISTRY), {
+      redirect: 'error',
+      headers: { accept: 'application/json', 'cache-control': 'no-cache' },
+      signal: AbortSignal.timeout(30_000),
     })
-  const result = await response.json()
+    status = response.status
+    if (status === 200) body = await response.text()
+  } catch (cause) {
+    const reason = cause.cause?.message || cause.cause?.code || cause.message
+    throw failed(reason, { cause, transient: true })
+  }
+  if (status === 404) return undefined
+  if (status !== 200) throw failed(status, { status, transient: status === 429 || status >= 500 })
+  const result = JSON.parse(body)
   if (!result || typeof result !== 'object' || Array.isArray(result))
     throw new Error(`Invalid registry JSON: ${relative}`)
   return result
 }
 
-const registryState = async (pkg, fetch) => {
-  const metadata = await registryJson(`${encodeURIComponent(pkg.name)}/${pkg.version}`, fetch)
+const registryJson = async (relative, { fetch, wait, log }) => {
+  for (const delay of RETRY_DELAYS) {
+    try {
+      return await readRegistry(relative, fetch)
+    } catch (error) {
+      if (!error.transient) throw error
+      log(`${error.message}; retrying in ${delay / 1000}s`)
+      await wait(delay)
+    }
+  }
+  return readRegistry(relative, fetch)
+}
+
+const registryState = async (pkg, registry) => {
+  const metadata = await registryJson(`${encodeURIComponent(pkg.name)}/${pkg.version}`, registry)
   if (metadata === undefined) return 'missing'
   if (
     metadata.name !== pkg.name ||
@@ -276,12 +250,12 @@ const registryState = async (pkg, fetch) => {
   return 'matching'
 }
 
-const checkTag = async (pkg, tag, fetch) => {
+const checkTag = async (pkg, tag, registry) => {
   const bootstrap =
     'New packages need an initial manual publish and trusted-publisher setup before automated releases (see RELEASE.md)'
   let tags
   try {
-    tags = await registryJson(`-/package/${encodeURIComponent(pkg.name)}/dist-tags`, fetch)
+    tags = await registryJson(`-/package/${encodeURIComponent(pkg.name)}/dist-tags`, registry)
   } catch (cause) {
     // npm can return 401 for a package that has never been published. Do not
     // treat authorization failures as absence or attempt an authenticated retry.
@@ -315,6 +289,7 @@ const publishRelease = async (options, dependencies = {}) => {
     log = console.log,
     wait = sleep,
   } = dependencies
+  const registry = { fetch, wait, log }
   const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'auto-sdk-publisher-'))
   try {
     const release = prepareRelease(options, temporary)
@@ -341,18 +316,18 @@ const publishRelease = async (options, dependencies = {}) => {
     // Check EVERY package before the first write, so a conflict late in the list
     // does not cause an avoidable partial release.
     for (const pkg of release.packages) {
-      const state = await registryState(pkg, fetch)
-      if (state === 'missing') await checkTag(pkg, options.tag, fetch)
+      const state = await registryState(pkg, registry)
+      if (state === 'missing') await checkTag(pkg, options.tag, registry)
     }
     const results = []
     for (const pkg of release.packages) {
       // Re-read immediately before publishing; another attempt may have finished.
-      if ((await registryState(pkg, fetch)) === 'matching') {
+      if ((await registryState(pkg, registry)) === 'matching') {
         log(`Already published with matching integrity: ${pkg.name}@${pkg.version}`)
         results.push({ name: pkg.name, status: 'existing' })
         continue
       }
-      await checkTag(pkg, options.tag, fetch)
+      await checkTag(pkg, options.tag, registry)
       log(`Publishing ${pkg.name}@${pkg.version} -> ${options.tag}`)
       let publishFailed = false
       try {
@@ -381,7 +356,7 @@ const publishRelease = async (options, dependencies = {}) => {
       let visible = false
       for (const delay of [0, 1000, 2000, 4000]) {
         if (delay) await wait(delay)
-        if ((await registryState(pkg, fetch)) === 'matching') {
+        if ((await registryState(pkg, registry)) === 'matching') {
           visible = true
           break
         }

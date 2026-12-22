@@ -2,6 +2,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
+const { gzipSync, gunzipSync } = require('node:zlib')
 const { execFileSync } = require('node:child_process')
 const { test } = require('node:test')
 const { assemble, inspectOutputs, safeRelativePath } = require('./assemble')
@@ -84,11 +85,7 @@ const fixture = (t) => {
   return { root, repo, input, output, marker, directories, git }
 }
 
-test('assembled packages install offline, preserve payloads, and never run lifecycle scripts', (t) => {
-  const f = fixture(t)
-  const record = assemble(f)
-  assert.equal(record.packages.length, 2)
-  assert.equal(record.sourceCommit, f.git(['rev-parse', 'HEAD']).toString().trim())
+const installOffline = (f, record) => {
   const consumer = path.join(f.root, 'consumer')
   write(path.join(consumer, 'package.json'), { private: true })
   execFileSync(
@@ -107,6 +104,15 @@ test('assembled packages install offline, preserve payloads, and never run lifec
     ],
     { cwd: consumer, stdio: 'pipe' },
   )
+  return consumer
+}
+
+test('assembled packages install offline, preserve payloads, and never run lifecycle scripts', (t) => {
+  const f = fixture(t)
+  const record = assemble(f)
+  assert.equal(record.packages.length, 2)
+  assert.equal(record.sourceCommit, f.git(['rev-parse', 'HEAD']).toString().trim())
+  const consumer = installOffline(f, record)
   for (const pkg of record.packages) {
     const installed = path.join(consumer, 'node_modules', pkg.name)
     verifyInstalledPackage(installed, pkg, record.sourceCommit)
@@ -251,6 +257,55 @@ test('refuses npm versions that run prepare during npm pack', (t) => {
   }
   assert.deepEqual(fs.readdirSync(f.output), [])
 })
+
+// The publisher relies on installation verification to see the manifest npm will publish.
+test('installation verification rejects a publishConfig manifest hidden after a zero block', (t) => {
+  const f = fixture(t)
+  const record = assemble(f)
+  const pkg = record.packages.find((pkg) => pkg.name === '@autonomys/base')
+  const tarball = path.join(f.output, pkg.tarball)
+  const clean = gunzipSync(fs.readFileSync(tarball))
+  let end = clean.length
+  while (clean.subarray(end - 512, end).every((byte) => byte === 0)) end -= 512
+  const staging = path.join(f.root, 'hidden')
+  const manifest = { name: pkg.name, version: pkg.version, gitHead: record.sourceCommit }
+  write(path.join(staging, 'package/package.json'), {
+    ...manifest,
+    publishConfig: { 'https-proxy': 'http://127.0.0.1:9/', 'strict-ssl': false },
+  })
+  const hidden = execFileSync('tar', ['-cf', '-', '-C', staging, 'package/package.json'], {
+    env: { PATH: process.env.PATH, COPYFILE_DISABLE: '1' },
+  })
+  fs.writeFileSync(
+    tarball,
+    gzipSync(Buffer.concat([clean.subarray(0, end), Buffer.alloc(512), hidden])),
+  )
+  const installed = path.join(installOffline(f, record), 'node_modules', pkg.name)
+  assert.throws(() => verifyInstalledPackage(installed, pkg, record.sourceCommit), {
+    code: 'ERR_ASSERTION',
+    actual: { 'https-proxy': 'http://127.0.0.1:9/', 'strict-ssl': false },
+    expected: undefined,
+  })
+})
+
+for (const publishConfig of [{ '@autonomys:registry': 'http://127.0.0.1:9/' }, {}, null]) {
+  test(`installation verification rejects publishConfig: ${JSON.stringify(publishConfig)}`, (t) => {
+    const f = fixture(t)
+    const installed = path.join(f.root, 'installed')
+    const pkg = { name: '@autonomys/app', version: '1.2.3', files: [] }
+    write(path.join(installed, 'package.json'), {
+      name: pkg.name,
+      version: pkg.version,
+      gitHead: 'source',
+      publishConfig,
+    })
+    assert.throws(() => verifyInstalledPackage(installed, pkg, 'source'), {
+      code: 'ERR_ASSERTION',
+      actual: publishConfig,
+      expected: undefined,
+    })
+  })
+}
 
 test('installation verification checks packed bin permissions even when the installed bin is executable', (t) => {
   const f = fixture(t)
