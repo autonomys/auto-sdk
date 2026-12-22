@@ -1,4 +1,3 @@
-/* eslint-disable no-async-promise-executor */
 import {
   asyncByChunk,
   asyncFromStream,
@@ -6,7 +5,9 @@ import {
   bufferToIterable,
   fileToIterable,
 } from '@autonomys/asynchronous'
-import mime from 'mime-types'
+import { Buffer } from 'buffer'
+import { assertValidCustomerReference } from '../utils/customerReference'
+import { lookupMimeType } from '../utils/mimeType'
 import { progressToPercentage } from '../utils/misc'
 import { publicDownloadUrl } from './calls/download'
 import { apiCalls } from './calls/index'
@@ -17,88 +18,66 @@ import { PaginatedResult } from './models/common'
 import { GenericFile, GenericFileWithinFolder } from './models/file'
 import { constructFromInput, constructZipBlobFromTreeAndPaths } from './models/folderTree'
 import { SubscriptionInfo } from './models/user'
-import { AutoDriveApi, AutoDriveApiHandler, UploadFileOptions } from './types'
+import { AutoDriveApi, AutoDriveApiHandler, UploadFileOptions, UploadFolderOptions } from './types'
 
 const UPLOAD_FILE_CHUNK_SIZE = 1024 * 1024
 
-const uploadFileChunks = (
+// Splits without copying, so a source that yields the whole file in one buffer is counted
+// as it is consumed instead of all at once.
+const splitBuffers = async function* (
+  iterable: AsyncIterable<Buffer>,
+  maxSize: number,
+): AsyncIterable<Buffer> {
+  for await (const buffer of iterable) {
+    for (let offset = 0; offset < buffer.length; offset += maxSize) {
+      yield buffer.subarray(offset, offset + maxSize)
+    }
+  }
+}
+
+const countBytes = async function* (
+  iterable: AsyncIterable<Buffer>,
+  onChunk: (bytes: number) => void,
+): AsyncIterable<Buffer> {
+  for await (const chunk of iterable) {
+    onChunk(chunk.length)
+    yield chunk
+  }
+}
+
+const uploadFileChunks = async (
   api: AutoDriveApiHandler,
   fileUploadId: string,
   asyncIterable: AsyncIterable<Buffer>,
   uploadChunkSize: number = UPLOAD_FILE_CHUNK_SIZE,
   onProgress?: (uploadedBytes: number) => void,
 ): Promise<void> => {
-  return new Promise(async (resolve, reject) => {
-    try {
-      let index = 0
-      let uploadBytes = 0
-      for await (const chunk of asyncByChunk(asyncIterable, uploadChunkSize)) {
-        await apiCalls.uploadFileChunk(api, { uploadId: fileUploadId, chunk, index })
-        uploadBytes += chunk.length
-        onProgress?.(uploadBytes)
-        index++
-      }
-
-      resolve()
-    } catch (e) {
-      reject(e)
-    }
-  })
+  let index = 0
+  let uploadBytes = 0
+  for await (const chunk of asyncByChunk(asyncIterable, uploadChunkSize)) {
+    await apiCalls.uploadFileChunk(api, { uploadId: fileUploadId, chunk, index })
+    uploadBytes += chunk.length
+    onProgress?.(uploadBytes)
+    index++
+  }
 }
 
 export const createApiInterface = (api: AutoDriveApiHandler): AutoDriveApi => {
-  const uploadFileFromInput = (
+  const uploadFileFromInput = async (
     file: File,
     options: UploadFileOptions = {},
     uploadChunkSize?: number,
-  ): Promise<string> => {
-    const { password = undefined, compression = true } = options
-    return new Promise(async (resolve) => {
-      const { compressFile, CompressionAlgorithm, encryptFile, EncryptionAlgorithm } =
-        await import('@autonomys/auto-dag-data')
-      let asyncIterable: AsyncIterable<Buffer> = fileToIterable(file)
-
-      if (compression) {
-        asyncIterable = compressFile(asyncIterable, {
-          level: 9,
-          algorithm: CompressionAlgorithm.ZLIB,
-        })
-      }
-
-      if (password) {
-        asyncIterable = encryptFile(asyncIterable, password, {
-          algorithm: EncryptionAlgorithm.AES_256_GCM,
-        })
-      }
-
-      const uploadOptions = {
-        compression: compression
-          ? {
-              level: 9,
-              algorithm: CompressionAlgorithm.ZLIB,
-            }
-          : undefined,
-        encryption: password
-          ? {
-              algorithm: EncryptionAlgorithm.AES_256_GCM,
-            }
-          : undefined,
-      }
-      const fileUpload = await apiCalls.createFileUpload(api, {
-        mimeType: mime.lookup(file.name) || undefined,
-        filename: file.name,
-        uploadOptions,
-      })
-
-      await uploadFileChunks(api, fileUpload.id, asyncIterable, uploadChunkSize, (bytes) => {
-        options.onProgress?.(progressToPercentage(bytes, file.size))
-      })
-
-      const result = await apiCalls.completeUpload(api, { uploadId: fileUpload.id })
-
-      resolve(result.cid)
-    })
-  }
+  ): Promise<string> =>
+    uploadFile(
+      {
+        read: () => fileToIterable(file),
+        name: file.name,
+        size: file.size,
+        mimeType: file.type || undefined,
+      },
+      options,
+      uploadChunkSize,
+    )
 
   const uploadFile = async (
     file: GenericFile,
@@ -107,9 +86,25 @@ export const createApiInterface = (api: AutoDriveApiHandler): AutoDriveApi => {
   ): Promise<string> => {
     const { password = undefined, compression = true } = options
 
+    if (password === '') {
+      throw new Error('Password cannot be empty')
+    }
+    // createFileUpload checks it too, but checking here fails before the file is opened.
+    assertValidCustomerReference(options.customerReference)
+
     const { compressFile, CompressionAlgorithm, encryptFile, EncryptionAlgorithm } =
       await import('@autonomys/auto-dag-data')
-    let asyncIterable: AsyncIterable<Buffer> = file.read()
+    const chunkSize = uploadChunkSize ?? UPLOAD_FILE_CHUNK_SIZE
+    let bytesRead = 0
+    let asyncIterable: AsyncIterable<Buffer> = countBytes(
+      splitBuffers(
+        file.read(),
+        chunkSize < UPLOAD_FILE_CHUNK_SIZE ? chunkSize : UPLOAD_FILE_CHUNK_SIZE,
+      ),
+      (bytes) => {
+        bytesRead += bytes
+      },
+    )
 
     if (compression) {
       asyncIterable = compressFile(asyncIterable, {
@@ -123,6 +118,11 @@ export const createApiInterface = (api: AutoDriveApiHandler): AutoDriveApi => {
         algorithm: EncryptionAlgorithm.AES_256_GCM,
       })
     }
+
+    let bytesProduced = 0
+    asyncIterable = countBytes(asyncIterable, (bytes) => {
+      bytesProduced += bytes
+    })
 
     const uploadOptions = {
       compression: compression
@@ -138,14 +138,26 @@ export const createApiInterface = (api: AutoDriveApiHandler): AutoDriveApi => {
         : undefined,
     }
     const fileUpload = await apiCalls.createFileUpload(api, {
-      mimeType: mime.lookup(file.name) || undefined,
+      mimeType: file.mimeType ?? lookupMimeType(file.name),
       filename: file.name,
       uploadOptions,
+      customerReference: options.customerReference,
     })
 
-    await uploadFileChunks(api, fileUpload.id, asyncIterable, uploadChunkSize, (bytes) => {
-      options.onProgress?.(progressToPercentage(bytes, file.size))
+    // Compression and encryption change how many bytes are uploaded, and both read the
+    // source ahead in blocks, so uploaded bytes are converted back to source bytes using
+    // the ratio seen so far. That ratio is an estimate that can move backwards, so only
+    // increases are reported, and 100 waits until the last chunk is uploaded.
+    let lastProgress = 0
+    await uploadFileChunks(api, fileUpload.id, asyncIterable, chunkSize, (uploadedBytes) => {
+      const sourceBytes = (uploadedBytes / bytesProduced) * bytesRead
+      const progress = progressToPercentage(sourceBytes, file.size)
+      if (progress > lastProgress && progress < 100) {
+        lastProgress = progress
+        options.onProgress?.(progress)
+      }
     })
+    options.onProgress?.(100)
 
     const result = await apiCalls.completeUpload(api, { uploadId: fileUpload.id })
 
@@ -190,17 +202,18 @@ export const createApiInterface = (api: AutoDriveApiHandler): AutoDriveApi => {
 
   const uploadFolderFromInput = async (
     fileList: FileList | File[],
-    {
-      uploadChunkSize,
-      password,
-      onProgress,
-    }: {
-      uploadChunkSize?: number
-      password?: string
-      onProgress?: (progress: number) => void
-    } = {},
+    { uploadChunkSize, password, onProgress, customerReference }: UploadFolderOptions = {},
   ): Promise<string> => {
-    const files = fileList instanceof FileList ? Array.from(fileList) : fileList
+    if (password === '') {
+      throw new Error('Password cannot be empty')
+    }
+    // Checked here as well because an encrypted folder is zipped before its upload is created.
+    assertValidCustomerReference(customerReference)
+
+    const files = Array.isArray(fileList) ? fileList : Array.from(fileList)
+    if (files.length === 0) {
+      throw new Error('No files to upload')
+    }
     const fileTree = constructFromInput(files)
 
     // If password is provided, we zip the files and upload the zip file
@@ -222,13 +235,16 @@ export const createApiInterface = (api: AutoDriveApiHandler): AutoDriveApi => {
           password,
           compression: true,
           onProgress,
+          customerReference,
         },
+        uploadChunkSize,
       )
     }
 
     // Otherwise, we upload the files as a folder w/o compression or encryption
     const folderUpload = await apiCalls.createFolderUpload(api, {
       fileTree,
+      customerReference,
     })
 
     let currentBytesUploaded = 0
@@ -239,7 +255,7 @@ export const createApiInterface = (api: AutoDriveApiHandler): AutoDriveApi => {
         {
           read: () => fileToIterable(file),
           name: file.name,
-          mimeType: mime.lookup(file.name) || undefined,
+          mimeType: lookupMimeType(file.name),
           size: file.size,
           path: file.webkitRelativePath,
         },
@@ -285,17 +301,18 @@ export const createApiInterface = (api: AutoDriveApiHandler): AutoDriveApi => {
 
     const metadata = await apiCalls.getObjectMetadata(api, { cid })
 
+    if (metadata.uploadOptions?.encryption && !password) {
+      throw new Error('Password is required to decrypt the file')
+    }
+
     let iterable = asyncFromStream(await apiCalls.downloadObject(api, { cid }))
-    if (metadata.uploadOptions?.encryption) {
-      if (!password) {
-        throw new Error('Password is required to decrypt the file')
-      }
+    if (metadata.uploadOptions?.encryption && password) {
       iterable = decryptFile(iterable, password, {
         algorithm: EncryptionAlgorithm.AES_256_GCM,
       })
     }
 
-    if (metadata.uploadOptions?.compression) {
+    if (metadata.type === 'file' && metadata.uploadOptions?.compression) {
       iterable = decompressFile(iterable, {
         algorithm: CompressionAlgorithm.ZLIB,
       })
@@ -305,24 +322,33 @@ export const createApiInterface = (api: AutoDriveApiHandler): AutoDriveApi => {
   }
 
   const getPendingCredits = async (): Promise<{ upload: number; download: number }> => {
-    const me = await apiCalls.getMe(api)
+    const account = await apiCalls.getMe(api)
     return {
-      upload: me.subscription.pendingUploadCredits,
-      download: me.subscription.pendingDownloadCredits,
+      upload: account.pendingUploadCredits,
+      download: account.pendingDownloadCredits,
     }
   }
 
   const getSubscriptionInfo = async (): Promise<SubscriptionInfo> => {
-    const me = await apiCalls.getMe(api)
+    const account = await apiCalls.getMe(api)
 
-    return me.subscription
+    return {
+      id: account.id,
+      organizationId: account.organizationId,
+      uploadLimit: account.uploadLimit,
+      downloadLimit: account.downloadLimit,
+      granularity: account.model,
+      pendingUploadCredits: account.pendingUploadCredits,
+      pendingDownloadCredits: account.pendingDownloadCredits,
+    }
   }
 
   const getStoragePrice = () => apiCalls.getStoragePrice(api)
 
   const getPaymentContractInfo = () => apiCalls.getPaymentContractInfo(api)
 
-  const createPaymentIntent = (sizeBytes: number) => apiCalls.createPaymentIntent(api, sizeBytes)
+  const createPaymentIntent = (sizeBytes: number | bigint) =>
+    apiCalls.createPaymentIntent(api, sizeBytes)
 
   const getUsdcPaymentTarget = () => apiCalls.getUsdcPaymentTarget(api)
 
@@ -338,11 +364,19 @@ export const createApiInterface = (api: AutoDriveApiHandler): AutoDriveApi => {
   const waitForPaymentCompletion = (intentId: string, options?: PollOptions) =>
     apiCalls.waitForPaymentCompletion(api, intentId, options)
 
+  const getCreditSummary = () => apiCalls.getCreditSummary(api)
+
+  const getCreditBatches = () => apiCalls.getCreditBatches(api)
+
+  const getExpiringCreditBatches = () => apiCalls.getExpiringCreditBatches(api)
+
   const publishObject = async (cid: string): Promise<string> => {
     const result = await apiCalls.publishObject(api, { cid })
 
     return publicDownloadUrl(api, result.result)
   }
+
+  const unpublishObject = (cid: string): Promise<void> => apiCalls.unpublishObject(api, { cid })
 
   const getMyFiles = async (
     page: number,
@@ -398,7 +432,11 @@ export const createApiInterface = (api: AutoDriveApiHandler): AutoDriveApi => {
     watchPaymentTransaction,
     getPaymentIntentStatus,
     waitForPaymentCompletion,
+    getCreditSummary,
+    getCreditBatches,
+    getExpiringCreditBatches,
     publishObject,
+    unpublishObject,
     getMyFiles,
     searchByNameOrCIDInMyFiles,
     searchByNameOrCID,

@@ -1,3 +1,5 @@
+import { Buffer } from 'buffer'
+import { assertValidCustomerReference } from '../../utils/customerReference'
 import { ArgsWithoutPagination } from '../../utils/types'
 import { FolderTree } from '../models/folderTree'
 import {
@@ -7,6 +9,20 @@ import {
   FolderUpload,
 } from '../models/uploads'
 import { AutoDriveApiHandler } from '../types'
+import { toApiError } from './errors'
+import { idPathSegment } from './path'
+
+// Sends the caller's reference for the customer an upload is for, which Auto Drive records
+// for the account's usage reports. Files in a folder upload take the folder's, so they are
+// created without one.
+const createUploadHeaders = (customerReference?: string | null): Headers => {
+  assertValidCustomerReference(customerReference)
+  const headers = new Headers({ 'Content-Type': 'application/json' })
+  if (customerReference != null) {
+    headers.set('X-Customer-Reference', customerReference)
+  }
+  return headers
+}
 
 /**
  * Initiates a file upload to the server.
@@ -16,6 +32,7 @@ import { AutoDriveApiHandler } from '../types'
  * @param {string} args.mimeType - The MIME type of the file (optional).
  * @param {string} args.filename - The name of the file to be uploaded.
  * @param {FileUploadOptions | null} args.uploadOptions - Additional options for the file upload (optional).
+ * @param {string} [args.customerReference] - Your reference for the customer the upload is for (optional).
  * @returns {Promise<FileUpload>} - A promise that resolves to the file upload information.
  * @throws {Error} - Throws an error if the upload fails.
  */
@@ -25,25 +42,25 @@ export const createFileUpload = async (
     mimeType,
     filename,
     uploadOptions = {},
+    customerReference,
   }: ArgsWithoutPagination<{
     mimeType?: string
     filename: string
     uploadOptions: FileUploadOptions | null
+    customerReference?: string
   }>,
 ): Promise<FileUpload> => {
   const response = await api.sendAPIRequest(
     '/uploads/file',
     {
       method: 'POST',
-      headers: new Headers({
-        'Content-Type': 'application/json',
-      }),
+      headers: createUploadHeaders(customerReference),
     },
     JSON.stringify({ mimeType, filename, uploadOptions }),
   )
 
   if (!response.ok) {
-    throw new Error(`Failed to create file upload: ${response.statusText}`)
+    throw await toApiError(response, 'Failed to create file upload')
   }
 
   return response.json()
@@ -56,6 +73,7 @@ export const createFileUpload = async (
  * @param {ArgsWithoutPagination<{ fileTree: FolderTree; uploadOptions: FileUploadOptions }>} args - The arguments for the folder upload.
  * @param {FolderTree} args.fileTree - The structure of the folder and its contents to be uploaded.
  * @param {FileUploadOptions} args.uploadOptions - Additional options for the folder upload.
+ * @param {string} [args.customerReference] - Your reference for the customer the upload is for (optional). Every file in the folder upload takes it.
  * @returns {Promise<FolderUpload>} - A promise that resolves to the folder upload information.
  * @throws {Error} - Throws an error if the upload fails.
  */
@@ -64,21 +82,24 @@ export const createFolderUpload = async (
   {
     fileTree,
     uploadOptions = {},
-  }: ArgsWithoutPagination<{ fileTree: FolderTree; uploadOptions?: FileUploadOptions }>,
+    customerReference,
+  }: ArgsWithoutPagination<{
+    fileTree: FolderTree
+    uploadOptions?: FileUploadOptions
+    customerReference?: string
+  }>,
 ): Promise<FolderUpload> => {
   const response = await api.sendAPIRequest(
     '/uploads/folder',
     {
       method: 'POST',
-      headers: new Headers({
-        'Content-Type': 'application/json',
-      }),
+      headers: createUploadHeaders(customerReference),
     },
     JSON.stringify({ fileTree, uploadOptions }),
   )
 
   if (!response.ok) {
-    throw new Error(`Failed to create folder upload: ${response.statusText}`)
+    throw await toApiError(response, 'Failed to create folder upload')
   }
 
   return response.json()
@@ -114,18 +135,16 @@ export const createFileUploadWithinFolderUpload = async (
   }>,
 ): Promise<FileUpload> => {
   const response = await api.sendAPIRequest(
-    `/uploads/folder/${uploadId}/file`,
+    `/uploads/folder/${idPathSegment(uploadId)}/file`,
     {
       method: 'POST',
-      headers: new Headers({
-        'Content-Type': 'application/json',
-      }),
+      headers: createUploadHeaders(),
     },
     JSON.stringify({ name, mimeType, relativeId, uploadOptions }),
   )
 
   if (!response.ok) {
-    throw new Error(`Failed to create file upload within folder upload: ${response.statusText}`)
+    throw await toApiError(response, 'Failed to create file upload within folder upload')
   }
 
   return response.json()
@@ -160,7 +179,7 @@ export const uploadFileChunk = async (
   formData.append('index', index.toString())
 
   const response = await api.sendAPIRequest(
-    `/uploads/file/${uploadId}/chunk`,
+    `/uploads/file/${idPathSegment(uploadId)}/chunk`,
     {
       method: 'POST',
     },
@@ -168,7 +187,7 @@ export const uploadFileChunk = async (
   )
 
   if (!response.ok) {
-    throw new Error(`Failed to upload file chunk: ${response.statusText}`)
+    throw await toApiError(response, 'Failed to upload file chunk')
   }
 }
 
@@ -190,12 +209,12 @@ export const completeUpload = async (
   api: AutoDriveApiHandler,
   { uploadId }: ArgsWithoutPagination<{ uploadId: string }>,
 ): Promise<CompleteUploadResponse> => {
-  const response = await api.sendAPIRequest(`/uploads/${uploadId}/complete`, {
+  const response = await api.sendAPIRequest(`/uploads/${idPathSegment(uploadId)}/complete`, {
     method: 'POST',
   })
 
   if (!response.ok) {
-    throw new Error(`Failed to complete upload: ${response.statusText}`)
+    throw await toApiError(response, 'Failed to complete upload')
   }
 
   return response.json() as Promise<CompleteUploadResponse>

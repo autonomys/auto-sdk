@@ -1,5 +1,10 @@
 import { AwaitIterable } from 'interface-store'
-import { compressFile, COMPRESSION_CHUNK_SIZE, CompressionAlgorithm, decompressFile } from '../src'
+import {
+  compressFile,
+  COMPRESSION_CHUNK_SIZE,
+  CompressionAlgorithm,
+  decompressFile,
+} from '../src/index.js'
 
 const awaitIterable = async (it: AwaitIterable<Buffer>) => {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- only drains the iterable

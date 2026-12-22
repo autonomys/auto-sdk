@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../astral/Modal/Modal'
 
 export interface PasswordModalProps {
@@ -9,6 +9,11 @@ export interface PasswordModalProps {
 
 export const PasswordModal = ({ isOpen, onClose, onConfirm }: PasswordModalProps) => {
   const [password, setPassword] = useState('')
+
+  // Don't keep a typed password around after the dialog is dismissed.
+  useEffect(() => {
+    if (!isOpen) setPassword('')
+  }, [isOpen])
 
   const handleConfirm = useCallback(() => {
     onConfirm(password)
@@ -34,8 +39,9 @@ export const PasswordModal = ({ isOpen, onClose, onConfirm }: PasswordModalProps
             onChange={(e) => setPassword(e.target.value)}
           />
           <button
-            className='mt-4 rounded-lg text-xs bg-auto-explorer-buttonLightFrom px-4 py-2.5 font-normal leading-4 text-white dark:bg-auto-explorer-buttonDarkFrom'
+            className='mt-4 rounded-lg text-xs bg-auto-explorer-buttonLightFrom px-4 py-2.5 font-normal leading-4 text-white disabled:cursor-not-allowed disabled:opacity-70 dark:bg-auto-explorer-buttonDarkFrom'
             onClick={handleConfirm}
+            disabled={!password}
           >
             Confirm
           </button>

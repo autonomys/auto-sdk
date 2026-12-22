@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { ZodType } from 'zod'
 import { PromiseOr } from '../../utils/types'
 import { RpcServer, TypedRpcCallback, TypedRpcNotificationHandler } from '../types'
-import { StandardSchemaV1, StandardSchemaV1Output } from './standardSchema'
+import { StandardSchemaV1, StandardSchemaV1Input, StandardSchemaV1Output } from './standardSchema'
 
 export interface UnvalidatedType<T> {
   _type?: T
@@ -33,6 +32,13 @@ export type DefinitionTypeOutput<T extends DefinitionType> = T extends StandardS
     ? U
     : never
 
+// What clients send: the schema input, before the server applies transforms and defaults
+export type DefinitionTypeInput<T extends DefinitionType> = T extends StandardSchemaV1
+  ? StandardSchemaV1Input<T>
+  : T extends UnvalidatedType<infer U>
+    ? U
+    : never
+
 export type ApiDefinition = {
   methods: Record<string, MethodDefinition>
   notifications: Record<string, MessageDefinition>
@@ -44,13 +50,13 @@ export type HttpClientOptions = {
 
 export type WsClientType<S extends ApiDefinition> = {
   [K in keyof S['methods']]: (
-    params: DefinitionTypeOutput<S['methods'][K]['params']>,
+    params: DefinitionTypeInput<S['methods'][K]['params']>,
   ) => Promise<DefinitionTypeOutput<S['methods'][K]['returns']>>
 }
 
 export type HttpClientType<S extends ApiDefinition> = {
   [K in keyof S['methods']]: (
-    params: DefinitionTypeOutput<S['methods'][K]['params']>,
+    params: DefinitionTypeInput<S['methods'][K]['params']>,
     options?: HttpClientOptions,
   ) => Promise<DefinitionTypeOutput<S['methods'][K]['returns']>>
 }
@@ -58,14 +64,14 @@ export type HttpClientType<S extends ApiDefinition> = {
 export type ApiServerHandlers<S extends ApiDefinition> = {
   [K in keyof S['methods']]: TypedRpcCallback<
     DefinitionTypeOutput<S['methods'][K]['params']>,
-    PromiseOr<DefinitionTypeOutput<S['methods'][K]['returns']>>,
+    PromiseOr<DefinitionTypeInput<S['methods'][K]['returns']>>,
     S
   >
 }
 
 export type ApiServerNotificationHandlers<S extends ApiDefinition> = {
   [K in keyof S['notifications']]: TypedRpcNotificationHandler<
-    DefinitionTypeOutput<S['notifications'][K]['content']>
+    DefinitionTypeInput<S['notifications'][K]['content']>
   >
 }
 
@@ -78,13 +84,6 @@ export const isStandardSchema = (type: unknown): type is StandardSchemaV1 => {
   return (
     (typeof type === 'object' || typeof type === 'function') && type !== null && '~standard' in type
   )
-}
-
-/**
- * @deprecated Use isStandardSchema instead. This function will be removed in a future major release.
- */
-export const isZodType = <T extends DefinitionType>(type: T): type is T & ZodType => {
-  return type instanceof ZodType
 }
 
 export type ApiDefinitionClient<S extends ApiDefinition> = {

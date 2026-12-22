@@ -5,14 +5,16 @@ interface ChildrenMetadata {
   type: 'folder' | 'file'
   name?: string
   cid: string
-  totalSize: bigint
+  /** Size in bytes, as a decimal string */
+  totalSize: string
 }
 
 export type OffchainFolderMetadata = {
   type: 'folder'
   dataCid: string
   name?: string
-  totalSize: bigint
+  /** Size in bytes, as a decimal string */
+  totalSize: string
   totalFiles: number
   children: ChildrenMetadata[]
   uploadOptions: FileUploadOptions
@@ -23,14 +25,16 @@ export type OffchainFileMetadata = {
   dataCid: string
   name?: string
   mimeType?: string
-  totalSize: bigint
+  /** Size in bytes, as a decimal string */
+  totalSize: string
   totalChunks: number
   chunks: ChunkInfo[]
   uploadOptions?: FileUploadOptions
 }
 
 export interface ChunkInfo {
-  size: bigint
+  /** Size in bytes, as a decimal string */
+  size: string
   cid: string
 }
 
@@ -40,7 +44,10 @@ export enum Scope {
 }
 
 export interface Owner {
-  publicId: string
+  /** Auth provider of the owner's account (e.g. `google`, `github`) */
+  oauthProvider: string
+  /** ID of the owner's account within that provider */
+  oauthUserId: string
   role: OwnerRole
 }
 
@@ -49,9 +56,17 @@ export enum OwnerRole {
   VIEWER = 'viewer',
 }
 
+export enum ObjectStatus {
+  Processing = 'Processing',
+  Publishing = 'Publishing',
+  Archiving = 'Archiving',
+  Archived = 'Archived',
+}
+
 export interface ObjectUploadStatus {
   uploadedNodes: number | null
   totalNodes: number | null
+  archivedNodes: number | null
   minimumBlockDepth: number | null
   maximumBlockDepth: number | null
 }
@@ -63,10 +78,15 @@ export interface ObjectSearchResult {
 
 export type ObjectSummary = {
   headCid: string
+  tags: string[]
   name?: string
-  size: number
+  /** Size in bytes, as a decimal string */
+  size: string
+  status: ObjectStatus
   owners: Owner[]
-  uploadStatus: ObjectUploadStatus
+  uploadState: ObjectUploadStatus
+  /** When the server stored the object, as an ISO 8601 string */
+  createdAt: string
 } & (
   | {
       type: 'file'
@@ -80,7 +100,13 @@ export type ObjectSummary = {
 
 export interface ObjectInformation {
   cid: string
+  /** When the server stored the object, as an ISO 8601 string */
+  createdAt: string
   metadata: OffchainMetadata
-  uploadStatus: ObjectUploadStatus
+  status: ObjectStatus
+  uploadState: ObjectUploadStatus
   owners: Owner[]
+  /** ID of the caller's public link to the object, or null if the caller has not published it */
+  publishedObjectId: string | null
+  tags: string[]
 }

@@ -4,11 +4,11 @@ import { Keyring } from '@polkadot/api'
 import type { InjectedAccountWithMeta } from '@polkadot/extension-inject/types'
 import type { KeyringPair } from '@polkadot/keyring/types'
 import { mnemonicGenerate } from '@polkadot/util-crypto'
-import { address } from './address'
-import { activate, activateDomain } from './api'
-import { defaultNetwork } from './constants/network'
-import { mockURIs } from './constants/wallet'
-import type { DomainParams, Mnemonic, NetworkParams, URI } from './types'
+import { address } from './address.js'
+import { activate, activateDomain } from './api.js'
+import { defaultNetwork } from './constants/network.js'
+import { mockURIs } from './constants/wallet.js'
+import type { DomainParams, Mnemonic, NetworkParams, URI } from './types/index.js'
 import type {
   ActivateWalletParams,
   ApiPromise,
@@ -17,7 +17,7 @@ import type {
   SetupWalletParams,
   Wallet,
   WalletActivated,
-} from './types/wallet'
+} from './types/wallet.js'
 
 /**
  * Sets up a wallet from a mnemonic phrase or derivation URI.
@@ -129,6 +129,19 @@ export const generateWallet = (type: KeypairType = 'sr25519'): GeneratedWallet =
   }
 }
 
+const activateNetwork = (params: ActivateWalletParams): Promise<ApiPromise> => {
+  // ApiPromise keeps its options on the instance, so the wallet fields (including the seed)
+  // must not reach it. networkId and domainId are read by name because the rest copy would
+  // drop values that come from getters or the prototype.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { mnemonic, uri, derivationPath, type, appName, api, networkId, domainId, ...apiOptions } =
+    params as ActivateWalletParams & Partial<Mnemonic & URI & DomainParams>
+
+  return domainId === undefined
+    ? activate({ ...apiOptions, networkId })
+    : activateDomain({ ...apiOptions, networkId, domainId })
+}
+
 /**
  * Activates a wallet and establishes connection to the Autonomys Network or domain.
  *
@@ -183,14 +196,6 @@ export const generateWallet = (type: KeypairType = 'sr25519'): GeneratedWallet =
  * @throws {Error} When no wallet credentials are provided or connection fails.
  */
 export const activateWallet = async (params: ActivateWalletParams): Promise<WalletActivated> => {
-  if (!params.api) {
-    // Create the API instance if not provided
-    params.api =
-      (params as DomainParams).domainId === undefined
-        ? await activate(params)
-        : await activateDomain(params as DomainParams)
-  }
-
   const accounts: InjectedAccountWithMeta[] & KeyringPair[] = []
 
   if ((params as Mnemonic).mnemonic || (params as URI).uri) {
@@ -209,14 +214,13 @@ export const activateWallet = async (params: ActivateWalletParams): Promise<Wall
     if (allAccounts.length === 0) console.warn('No accounts found in the Polkadot.js extension')
   } else throw new Error('No wallet provided')
 
-  return {
-    api: params.api,
-    accounts,
-    address:
-      params.type && params.type === 'ethereum'
-        ? accounts[0].address
-        : address(accounts[0].address),
-  }
+  const walletAddress =
+    params.type && params.type === 'ethereum' ? accounts[0].address : address(accounts[0].address)
+
+  // Connect only once the wallet is set up, so a wallet error never leaves a connection open
+  const api = params.api ?? (await activateNetwork(params))
+
+  return { api, accounts, address: walletAddress }
 }
 
 /**

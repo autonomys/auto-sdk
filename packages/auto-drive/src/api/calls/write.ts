@@ -1,5 +1,7 @@
 import { ArgsWithoutPagination } from '../../utils/types'
 import { AutoDriveApiHandler } from '../types'
+import { toApiError } from './errors'
+import { cidPathSegment } from './path'
 
 /**
  * Shares an object with a specified public ID.
@@ -10,15 +12,15 @@ import { AutoDriveApiHandler } from '../types'
  *
  * @param {AutoDriveApiHandler} api - The API instance used to send requests.
  * @param {ArgsWithoutPagination<{ cid: string; publicId: string }>} query - The query parameters containing the CID of the object to share and the public ID to share it with.
- * @returns {Promise<any>} - A promise that resolves to the response from the server.
+ * @returns {Promise<void>} - A promise that resolves when the object has been successfully shared.
  * @throws {Error} - Throws an error if the sharing process fails.
  */
 export const shareObject = async (
   api: AutoDriveApiHandler,
   query: ArgsWithoutPagination<{ cid: string; publicId: string }>,
-) => {
+): Promise<void> => {
   const response = await api.sendAPIRequest(
-    `/objects/${query.cid}/share`,
+    `/objects/${cidPathSegment(query.cid)}/share`,
     {
       method: 'POST',
       headers: new Headers({
@@ -29,10 +31,8 @@ export const shareObject = async (
   )
 
   if (!response.ok) {
-    throw new Error(`Failed to share object: ${response.statusText}`)
+    throw await toApiError(response, 'Failed to share object')
   }
-
-  return response.json()
 }
 
 /**
@@ -51,12 +51,12 @@ export const markObjectAsDeleted = async (
   api: AutoDriveApiHandler,
   query: ArgsWithoutPagination<{ cid: string }>,
 ): Promise<void> => {
-  const response = await api.sendAPIRequest(`/objects/${query.cid}/delete`, {
+  const response = await api.sendAPIRequest(`/objects/${cidPathSegment(query.cid)}/delete`, {
     method: 'POST',
   })
 
   if (!response.ok) {
-    throw new Error(`Failed to mark object as deleted: ${response.statusText}`)
+    throw await toApiError(response, 'Failed to mark object as deleted')
   }
 }
 
@@ -76,15 +76,13 @@ export const restoreObject = async (
   api: AutoDriveApiHandler,
   query: ArgsWithoutPagination<{ cid: string }>,
 ): Promise<void> => {
-  const response = await api.sendAPIRequest(`/objects/${query.cid}/restore`, {
+  const response = await api.sendAPIRequest(`/objects/${cidPathSegment(query.cid)}/restore`, {
     method: 'POST',
   })
 
   if (!response.ok) {
-    throw new Error(`Failed to restore object: ${response.statusText}`)
+    throw await toApiError(response, 'Failed to restore object')
   }
-
-  return response.json()
 }
 
 /**
@@ -103,15 +101,45 @@ export const publishObject = async (
   api: AutoDriveApiHandler,
   query: ArgsWithoutPagination<{ cid: string }>,
 ): Promise<{ result: string }> => {
-  const response = await api.sendAPIRequest(`/objects/${query.cid}/publish`, {
+  const response = await api.sendAPIRequest(`/objects/${cidPathSegment(query.cid)}/publish`, {
     method: 'POST',
   })
 
   if (!response.ok) {
-    throw new Error(`Failed to publish object: ${response.statusText}`)
+    throw await toApiError(response, 'Failed to publish object')
   }
 
   return response.json()
+}
+
+/**
+ * Unpublishes an object by sending a request to the server.
+ *
+ * This function asks the server to remove the caller's public download links
+ * of the object identified by its CID, so they stop working. It is the reverse
+ * of `publishObject`. The object itself is not deleted.
+ *
+ * The server removes only the links created by the caller. Links that other
+ * users created for the same CID keep working. It answers 204 with an empty
+ * body, also when the caller has no link for the object, so calling it twice
+ * is safe.
+ *
+ * @param {AutoDriveApiHandler} api - The API instance used to send requests.
+ * @param {ArgsWithoutPagination<{ cid: string }>} query - The query parameters containing the CID of the object to unpublish.
+ * @returns {Promise<void>} - A promise that resolves when the object has been successfully unpublished.
+ * @throws {Error} - Throws an error with the server's message if the request fails.
+ */
+export const unpublishObject = async (
+  api: AutoDriveApiHandler,
+  query: ArgsWithoutPagination<{ cid: string }>,
+): Promise<void> => {
+  const response = await api.sendAPIRequest(`/objects/${cidPathSegment(query.cid)}/unpublish`, {
+    method: 'POST',
+  })
+
+  if (!response.ok) {
+    throw await toApiError(response, 'Failed to unpublish object')
+  }
 }
 
 /**
@@ -129,12 +157,12 @@ export const reportObject = async (
   api: AutoDriveApiHandler,
   query: ArgsWithoutPagination<{ cid: string }>,
 ): Promise<void> => {
-  const response = await api.sendAPIRequest(`/objects/${query.cid}/report`, {
+  const response = await api.sendAPIRequest(`/objects/${cidPathSegment(query.cid)}/report`, {
     method: 'POST',
   })
 
   if (!response.ok) {
-    throw new Error(`Failed to report object: ${response.statusText}`)
+    throw await toApiError(response, 'Failed to report object')
   }
 }
 
@@ -153,12 +181,12 @@ export const banObject = async (
   api: AutoDriveApiHandler,
   query: ArgsWithoutPagination<{ cid: string }>,
 ): Promise<void> => {
-  const response = await api.sendAPIRequest(`/objects/${query.cid}/ban`, {
+  const response = await api.sendAPIRequest(`/objects/${cidPathSegment(query.cid)}/ban`, {
     method: 'POST',
   })
 
   if (!response.ok) {
-    throw new Error(`Failed to ban object: ${response.statusText}`)
+    throw await toApiError(response, 'Failed to ban object')
   }
 }
 
@@ -177,11 +205,14 @@ export const dismissReport = async (
   api: AutoDriveApiHandler,
   query: ArgsWithoutPagination<{ cid: string }>,
 ): Promise<void> => {
-  const response = await api.sendAPIRequest(`/objects/${query.cid}/dismiss-report`, {
-    method: 'POST',
-  })
+  const response = await api.sendAPIRequest(
+    `/objects/${cidPathSegment(query.cid)}/dismiss-report`,
+    {
+      method: 'POST',
+    },
+  )
 
   if (!response.ok) {
-    throw new Error(`Failed to dismiss report: ${response.statusText}`)
+    throw await toApiError(response, 'Failed to dismiss report')
   }
 }
