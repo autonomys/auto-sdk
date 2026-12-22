@@ -265,22 +265,25 @@ const checkTag = async (pkg, tag, registry) => {
     )
   }
   if (tags === undefined) throw new Error(`${pkg.name}: no public dist-tags. ${bootstrap}`)
-  if (!Object.hasOwn(tags, 'latest'))
-    throw new Error(`${pkg.name}: invalid dist-tags response without a latest tag`)
+  const existingVersion = (channel) => {
+    const version = tags[channel]
+    try {
+      if (typeof version !== 'string') throw new Error('Expected a version string')
+      releaseVersion(version)
+      return version
+    } catch (cause) {
+      throw new Error(
+        `${pkg.name}: unsupported existing ${channel} dist-tag ${JSON.stringify(version)}`,
+        { cause },
+      )
+    }
+  }
+  // Every published package has latest. Without a valid one the response cannot be
+  // trusted to show that the requested channel is absent.
+  existingVersion('latest')
   if (tags[tag] === undefined) return
-  let newer
-  try {
-    if (typeof tags[tag] !== 'string') throw new Error('Expected a version string')
-    newer = newerThan(tags[tag], pkg.version)
-  } catch (cause) {
-    throw new Error(
-      `${pkg.name}: unsupported existing ${tag} dist-tag ${JSON.stringify(tags[tag])}`,
-      { cause },
-    )
-  }
-  if (newer) {
+  if (newerThan(existingVersion(tag), pkg.version))
     throw new Error(`Refusing to move ${pkg.name}'s ${tag} tag backwards from ${tags[tag]}`)
-  }
 }
 
 const publishRelease = async (options, dependencies = {}) => {

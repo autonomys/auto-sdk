@@ -517,23 +517,28 @@ test('new publishes cannot move latest or beta backwards, including numerical be
   }
 })
 
-for (const response of [
-  {},
-  { error: 'temporarily unavailable' },
-  { 'dist-tags': { latest: '2.0.0' } },
-  { beta: '1.2.2-beta.0' },
-]) {
-  test(`a dist-tags response without latest stops all uploads: ${JSON.stringify(response)}`, async (t) => {
-    const f = fixture(t)
-    const fetch = f.dependencies.fetch
-    f.dependencies.fetch = async (url, init) =>
-      url.pathname.startsWith('/-/package/') ? json(response) : fetch(url, init)
-    await assert.rejects(
-      publishRelease(f.options, f.dependencies),
-      /@autonomys\/base: invalid dist-tags response/,
-    )
-    assert.equal(publishCalls(f).length, 0)
-  })
+for (const version of ['1.2.3', '1.2.4-beta.0']) {
+  for (const response of [
+    {},
+    { error: 'temporarily unavailable' },
+    { 'dist-tags': { latest: '2.0.0' } },
+    { beta: '1.2.2-beta.0' },
+    { latest: null },
+    { latest: 'invalid' },
+    { latest: { beta: '1.2.4-beta.20' } },
+  ]) {
+    test(`dist-tags without a valid latest stop ${version}: ${JSON.stringify(response)}`, async (t) => {
+      const f = fixture(t, version)
+      const fetch = f.dependencies.fetch
+      f.dependencies.fetch = async (url, init) =>
+        url.pathname.startsWith('/-/package/') ? json(response) : fetch(url, init)
+      await assert.rejects(
+        publishRelease(f.options, f.dependencies),
+        /@autonomys\/base: unsupported existing latest dist-tag/,
+      )
+      assert.equal(publishCalls(f).length, 0)
+    })
+  }
 }
 
 test('beta publication uses beta explicitly and accepts an earlier numeric counter', async (t) => {
