@@ -218,7 +218,7 @@ Production releases share a [queued concurrency group](https://docs.github.com/e
 Use this only when a release cannot be finished: for example, installation verification rejects a package, npm reports an integrity conflict, or all jobs were re-run after publishing started. Preparation and planning refuse to move past a version that has no tag and GitHub release, so record the abandoned version before preparing the next one:
 
 1. Cancel the original Release run if it is still waiting, and do not re-run it later. Merge the fix for the cause into `main`.
-2. Check which packages reached npm at that version. If all of them did, nothing is abandoned: create the tag and a normal GitHub release from its changelog section, and stop here. Otherwise leave the published ones in place; the next version replaces them on `latest` or `beta`.
+2. Compare each package's `dist.integrity` on npm with its `integrity` in `manifest.json` from the original run's assembled artifact. If all of them match, nothing is abandoned: create the tag and a normal GitHub release from its changelog section, and stop here. If a published package differs or cannot be checked, find out how it was published before continuing. Leave published packages in place; the next version replaces them on `latest` or `beta`.
 3. Tag the original release commit and create its GitHub release. Marking it as a pre-release keeps it from becoming the latest GitHub release, and stops planning from accepting an abandoned stable version again.
 
    ```bash
