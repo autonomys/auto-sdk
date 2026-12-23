@@ -396,6 +396,7 @@ __metadata:
     "@autonomys/auto-dag-data": "workspace:*"
     "@autonomys/auto-utils": "workspace:*"
     "@autonomys/auto-xdm": "workspace:*"
+    "@polkadot/util": "npm:^14.0.3"
     "@types/jest": "npm:^29.5.14"
     "@types/node": "npm:^20.19.43"
     ethers: "npm:^6.17.0"

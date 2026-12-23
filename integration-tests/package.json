@@ -19,6 +19,7 @@
     "@autonomys/auto-dag-data": "workspace:*",
     "@autonomys/auto-utils": "workspace:*",
     "@autonomys/auto-xdm": "workspace:*",
+    "@polkadot/util": "^14.0.3",
     "ethers": "^6.17.0"
   },
   "devDependencies": {

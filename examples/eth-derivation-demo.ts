@@ -30,7 +30,7 @@ const main = async (): Promise<void> => {
     master.address.toLowerCase() === ethersMaster.address.toLowerCase(),
   )
   console.log(
-    `Auto BIP44 === Ethers BIP44?`,
+    'Auto BIP44 === Ethers BIP44?',
     bip44.address.toLowerCase() === ethersBip44.address.toLowerCase(),
   )
   console.log(

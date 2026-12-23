@@ -40,12 +40,11 @@ const noUndeclaredImports = ({ devDependencies }) => [
 
 export default defineConfig([
   globalIgnores([
+    '.claude',
+    '.yarn',
+    'scripts',
     '**/node_modules',
     '**/dist',
-    '**/scripts',
-    '**/jest.config.js',
-    '**/jest.config.ts',
-    '**/examples',
     '**/.next/',
     '**/out/',
     '**/dist/',
@@ -81,8 +80,19 @@ export default defineConfig([
       quotes: ['error', 'single', { avoidEscape: true }],
       'no-duplicate-imports': 'error',
       'import-x/no-extraneous-dependencies': noUndeclaredImports({
-        devDependencies: ['**/__test__/**', '**/__tests__/**'],
+        devDependencies: [
+          '**/__test__/**',
+          '**/__tests__/**',
+          '**/*.config.*',
+          'packages/utility/design-tokens/*.js',
+        ],
       }),
+    },
+  },
+  {
+    files: ['**/*.{js,cjs}'],
+    rules: {
+      '@typescript-eslint/no-require-imports': 'off',
     },
   },
   {
