@@ -2,8 +2,8 @@ export type Job<T> = () => Promise<T>
 
 type ConcurrencyController = <T>(job: Job<T>, concurrency: number) => Promise<T>
 
-interface ScheduleTask<T> {
-  job: Job<T>
+interface ScheduleTask {
+  start: () => void
   concurrency: number
 }
 
@@ -15,14 +15,14 @@ export const weightedRequestConcurrencyController = (
     throw new Error('Max concurrency must be greater than 0')
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const queue: ScheduleTask<any>[] = []
+  const queue: ScheduleTask[] = []
   let active = 0
+  let refillScheduled = false
 
-  const enqueue = <T>(task: Job<T>, concurrency: number): Promise<T> => {
+  const enqueue = <T>(job: Job<T>, concurrency: number): Promise<T> => {
     return new Promise<T>((resolve, reject) => {
       queue.push({
-        job: () => task().then(resolve).catch(reject),
+        start: () => internalRunJob(job, concurrency).then(resolve, reject),
         concurrency,
       })
     })
@@ -39,17 +39,32 @@ export const weightedRequestConcurrencyController = (
     return queue.splice(index, 1).at(0)
   }
 
-  const manageJobFinalization = async (concurrency: number) => {
+  const refill = () => {
+    refillScheduled = false
+    let executableTask = findExecutableTask()
+    while (executableTask) {
+      executableTask.start()
+      executableTask = findExecutableTask()
+    }
+  }
+
+  const manageJobFinalization = (concurrency: number) => {
     active -= concurrency
-    const executableTask = findExecutableTask()
-    if (executableTask) {
-      setImmediate(() => internalRunJob(executableTask.job, executableTask.concurrency))
+    if (queue.length > 0 && !refillScheduled) {
+      // Deferred so that a chain of queued jobs can't starve the event loop. Until it runs, jobs
+      // stay queued and new ones join them, so none can take the freed capacity first.
+      refillScheduled = true
+      setImmediate(refill)
     }
   }
 
   const internalRunJob = async <T>(job: Job<T>, concurrency: number): Promise<T> => {
     active += concurrency
-    return job().finally(() => manageJobFinalization(concurrency))
+    try {
+      return await job()
+    } finally {
+      manageJobFinalization(concurrency)
+    }
   }
 
   const runJob = async <T>(job: Job<T>, concurrency: number): Promise<T> => {
@@ -62,7 +77,7 @@ export const weightedRequestConcurrencyController = (
 
     const exceededMaxConcurrency = active + concurrency > maxConcurrency
     const shouldRespectOrder = ensureOrder && queue.length > 0
-    if (exceededMaxConcurrency || shouldRespectOrder) {
+    if (exceededMaxConcurrency || shouldRespectOrder || refillScheduled) {
       return enqueue(job, concurrency)
     }
 
