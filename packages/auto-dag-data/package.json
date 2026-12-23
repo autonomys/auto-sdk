@@ -1,7 +1,7 @@
 {
   "name": "@autonomys/auto-dag-data",
   "packageManager": "yarn@4.19.0",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "license": "MIT",
   "main": "dist/index.js",
   "type": "module",
@@ -40,7 +40,7 @@
     "typescript": "^5.9.3"
   },
   "dependencies": {
-    "@autonomys/asynchronous": "^1.7.0",
+    "@autonomys/asynchronous": "^1.8.0",
     "@ipld/dag-pb": "^4.2.0",
     "@webbuf/blake3": "^3.8.1",
     "@webbuf/fixedbuf": "^3.8.1",
