@@ -6,7 +6,7 @@ This document describes the release process for the Autonomys Auto SDK.
 
 The Autonomys Auto SDK follows a structured release process that includes version management, changelog generation, and package publishing. We use:
 
-- **Lerna**: For managing versioning and publishing in our monorepo
+- **Lerna**: For coordinating package versions in our monorepo
 - **Conventional Commits**: For structured commit messages and PR titles
 - **GitHub Actions**: For automating the release workflow
 - **PR-Based Changelog**: We generate changelogs exclusively based on merged Pull Requests
@@ -82,48 +82,33 @@ Where `<type>` is one of:
 
 The `<scope>` is optional and should be the name of the affected package or component.
 
-## Github Token Requirement
-
-The changelog generator requires a GitHub Personal Access Token to fetch PR data via the GitHub API. Set this up using:
-
-```
-./scripts/setup-github-token.sh
-```
-
-Follow the instructions to create and set up a token with the `repo` scope.
-
 ## Making a Release
 
-### Manual Release
+1. Run **Prepare release** from the Actions tab on `main`. Choose a stable bump (`patch`, `minor`, `major`) or a beta bump (`prepatch`, `preminor`, `premajor`, `prerelease`).
+2. Open the release PR using the link in the run summary. Preparation pushes `chore-vX.Y.Z` with updated package versions, internal dependencies, lockfile, and changelog. It creates no tag and publishes nothing. A maintainer opens the PR so normal PR checks run; no additional bot token is needed.
+3. Review the generated changelog and version changes, wait for required checks, obtain approval, and merge. If other work lands on `main` before the release PR merges, update the branch and include that work in the changelog review: the merge commit is what ships.
+4. The version-changing push starts **Release**. It builds and tests the merged commit, assembles tarballs in a fresh job, and verifies installation in another unprivileged job.
+5. Approve the `npm-publish` environment when requested. Its isolated job publishes the exact verified tarballs using npm trusted publishing and provenance.
+6. Once every package is verified on npm, a separate job tags the original commit and creates the GitHub release using that version's changelog section.
 
-1. Ensure all changes are properly tested and merged into the main branch through Pull Requests
-2. Run the following command to generate the PR-based changelog with the next version:
-   ```
-   BUMP_TYPE=patch yarn changelog  # For patch release (default)
-   BUMP_TYPE=minor yarn changelog  # For minor release
-   BUMP_TYPE=major yarn changelog  # For major release
-   ```
-3. Review and edit the CHANGELOG.md file if necessary (the next version will be at the top)
-4. Commit the changelog
-5. Run the following command to create a new version (should match the bump type used above):
-   ```
-   yarn lerna version [major|minor|patch]
-   ```
-6. Push the tags:
-   ```
-   git push --follow-tags
-   ```
-7. Publish to npm:
-   ```
-   yarn publish
-   ```
+`patch` promotes an existing beta to its stable version without incrementing the patch number again: `1.7.0-beta.2` becomes `1.7.0`. `prerelease` advances an existing beta counter; from a stable version it starts the next patch beta. `preminor` and `premajor` start beta versions of the next minor or major release. Stable versions use npm's `latest` channel; beta versions use `beta` and do not become the latest GitHub release.
 
-### Automated Release
+Stable changelog sections and their GitHub release notes include all changes since the last stable tag, including changes already described in beta releases. For example, promoting `1.7.0-beta.2` to `1.7.0` uses the preceding stable release as its baseline, not `beta.2`. The stable comparison link uses that same baseline. Beta notes remain incremental from the preceding release. Preparation stops if it cannot find the required baseline tag.
+
+Preparation requires the current version to have both a Git tag and a completed GitHub release. Finish a partial release, or [abandon the version](#abandoning-a-version), before preparing another. If a proposal branch already exists, review or resolve it explicitly; preparation never force-pushes over it.
+
+To exercise the production build/assembly/installation path without publishing, manually dispatch **Release** on `main`. Manual runs have no publishing job, OIDC permission, or repository-writing finalizer. They do not test live npm authentication. There is no canary phase; the first real version-changing merge is a normal release.
+
+The preparation workflow runs Lerna and changelog generation with read-only repository access. A fresh job with repository write permission validates the version and package metadata before pushing the proposal branch. The proposed `yarn.lock` must exactly match the reviewed original with only internal package descriptor and dependency ranges rewritten from the old release version to the new one, preserving exact, caret, or tilde range forms. Changes to resolutions, external packages, checksums, or any other lockfile content are rejected. The job accepts no workflow/script changes from the preparation artifact and runs no project install, lifecycle hooks, or package code. Changelog generation uses the job's read-only GitHub token; local use of `yarn changelog` still requires a suitable `GITHUB_TOKEN`.
+
+`CHANGELOG.md` is unvalidated generated text that reviewers must read. If GitHub cannot return the complete list of merged PRs, preparation fails without pushing a proposal. The importer checks for the release heading, but does not validate the accuracy or safety of the text or links. Release planning checks the merged heading and any existing GitHub release for conflicts before publication starts, so these deterministic finalization failures are caught before packages reach npm.
+
+### Package and publisher checks
 
 #### Package assembly checks (shadow pipeline)
 
 `Release package checks` runs on PRs, pushes to `main`, and manual dispatches.
-It does not publish, tag, or change the release process described below.
+It does not publish or tag. Production uses the same assembly and publisher scripts in separate jobs.
 All three jobs have read-only repository access and no OIDC permission.
 
 1. **Build** installs with the lockfile and builds. Unit tests run in the existing
@@ -139,7 +124,7 @@ All three jobs have read-only repository access and no OIDC permission.
    Existing npm `files`/ignore rules are preserved. The only supported source
    `publishConfig` is `access: public`; it is removed from assembled manifests.
    A top-level `tag` is rejected because npm prefers it over the `--tag` option.
-   Future publication must explicitly set public access. `gitHead` is set to the
+   Publication explicitly sets public access. `gitHead` is set to the
    checkout commit. npm packs with scripts disabled, and assembly fails if a
    declared entry point or compiled file is omitted. Assembly requires npm 11 or
    newer, which Node 24 bundles: npm 10 runs `prepare` during `npm pack` even with
@@ -180,11 +165,11 @@ The output directory must not already exist. For authoritative checks, use the
 workflow's fresh checkout; local assembly reads tracked files from the working
 tree, including local edits, while recording `HEAD`.
 
-#### Artifact publisher (not connected to production yet)
+#### Artifact publisher
 
-`scripts/release/publish.js` consumes the assembled tarballs without installing dependencies, building, repacking, or running package scripts. Its default mode is an offline dry run. The shadow workflow exercises that mode; it has no publishing permissions. The existing production workflow below remains unchanged.
+`scripts/release/publish.js` consumes the assembled tarballs without installing dependencies, building, repacking, or running package scripts. Its default mode is an offline dry run. Both the shadow workflow and production installation-verification job exercise that mode without publishing permissions. Only the protected production publisher adds `--publish`.
 
-Assembly now emits `source-commit` and `manifest-sha256` as job outputs, alongside the uploaded artifact ID. The publisher requires those independently supplied values, checks its checkout against the source commit, authenticates the manifest, and verifies the complete package set and every tarball before contacting npm. Package identities, versions, and dependency ordering come from metadata in the committed source. Verified tarballs are copied into a private temporary directory so subsequent changes to the downloaded files cannot change the upload.
+Assembly emits `source-commit` and `manifest-sha256` as job outputs, alongside the uploaded artifact ID. The publisher requires those independently supplied values, checks its checkout against the source commit, authenticates the manifest, and verifies the complete package set and every tarball before contacting npm. Package identities, versions, and dependency ordering come from metadata in the committed source. Verified tarballs are copied into a private temporary directory so subsequent changes to the downloaded files cannot change the upload.
 
 The publisher does not read the manifests inside the tarballs. Digests authenticate bytes, not npm's interpretation of them, and another archive parser can disagree with npm's. `verify-installation.js` covers this instead: it installs the same tarballs with npm, then checks the name, version, and `gitHead` of the manifest npm extracted and rejects any `publishConfig` or top-level `tag` field, including empty or null values. The verification job first runs the publisher's offline dry run, which authenticates the artifact against the independent digest. **A successful `verify-installation` job on the same artifact ID, using the same pinned Node and npm versions, is therefore a required predecessor of every job that runs `--publish`.** Assembly remains trusted for the package payload; these checks do not make compromised build output safe to execute.
 
@@ -197,7 +182,7 @@ node scripts/release/publish.js /absolute/path/to/release-packages \
 
 Use the commit and digest recorded by trusted assembly, not a digest supplied inside the downloaded artifact. Stable `X.Y.Z` versions require `latest`; `X.Y.Z-beta.N` versions require `beta`. Other version/channel formats fail explicitly. The dry run validates files and publication order without invoking npm, querying the registry, or requesting OIDC tokens. It does not verify registry availability or trusted publisher configuration.
 
-The future production job will add `--publish`. That mode:
+The production job invokes `--publish`. That mode:
 
 1. Requires a GitHub-hosted run of `.github/workflows/release.yaml` from the original `main` push, with the workflow SHA, event SHA, checkout SHA, and assembly SHA all matching. It also requires the same Node and npm versions used by assembly. These checks catch wiring errors; GitHub environment protection and npm's trusted publisher configuration enforce authorization.
 2. Checks every package/version on the fixed public npm registry before uploading any. Only HTTP 404 means absent. An existing version must have the exact expected SHA-512 integrity. Missing integrity, mismatched identity, malformed responses, HTTP 401/403, and other unexpected statuses stop the run immediately. HTTP 429, 5xx, network errors, and timeouts get up to five retries per read, with increasing delays totalling about 30 seconds, and then stop the run. Redirects are never followed. The same rules apply to every registry read below; uploads are never retried.
@@ -211,40 +196,55 @@ The publisher intentionally keeps its environment isolation and small validation
 
 After a partial failure, rerun the original publisher job using the **same artifact ID, manifest digest, and source commit**. Completed versions are verified and skipped; the remaining versions are published from the retained bytes. Never rebuild to resume a partially published version. If the original artifact or trusted identity record is unavailable, stop and resolve recovery explicitly. The publisher does not delete or overwrite published packages, create tags, or create GitHub releases.
 
-Before enabling this in production, the workflow follow-up must:
+Publishing depends on two conditions in `release.yaml`:
 
-- Move release preparation to a reviewed, protected change on `main`.
-- Change the `release.yaml` trigger from `workflow_dispatch` to a push to `main`. The publisher accepts only `push` events on `refs/heads/main`; a manual dispatch can remain only as a dry run.
-- Restrict the `npm-publish` environment's deployment branch policy to `main`, removing `chore-v*`, when that workflow lands. Keep its required reviewers during rollout.
-- Publish only when the push changes `version` in `lerna.json`. Assembly records the source commit as `gitHead` in every manifest, so the same version built from a later commit has a different integrity, which the publisher reports as a conflict. It has no "already released" outcome: without this gate, every ordinary merge to `main` would fail the release job.
-- Make successful assembly and `verify-installation` jobs on the same artifact ID required predecessors of the publish job.
-- Run the publisher in an isolated `npm-publish` environment job with OIDC permission, and tag and create the GitHub release in a separate repository-writing job.
-- Preserve the original artifact and trusted identity outputs across retries, with sufficient artifact retention for recovery. The shadow pipeline's seven-day compiled-output retention and fourteen-day assembled-package retention are only for checks.
-- Serialize releases so tag checks cannot race another release.
+- **Version change.** The `plan` job publishes only when the push changes `version` in `lerna.json`. Assembly records the source commit as `gitHead` in every manifest, so the same version built from a later commit has a different integrity, which the publisher reports as a conflict. Without this gate, every ordinary merge that touches `lerna.json` would fail the release.
+- **Installation verification.** The publish job needs a successful `verify-installation` job on the same artifact ID. That job is the only check that rejects a packaged `publishConfig`; a release test fails if the dependency is removed or bypassed.
 
-Tests here use simulated registry/npm failures and real local npm packing; they do not exercise a live publish or OIDC exchange.
+### Retry and retention rules
 
-#### Publishing
+Production builds and assemblies are retained for 90 days, subject to the repository/organization retention policy. The assembly job records the artifact ID, source commit, and manifest SHA-256 in its outputs and summary. Downloads always use the exact artifact ID, and the publisher receives the source commit and digest independently through `needs.assemble.outputs`.
 
-Releases run from a `chore-vX.Y.Z` branch, where `X.Y.Z` is the version being released. The workflow publishes to npm with [trusted publishing](https://docs.npmjs.com/trusted-publishers) (OIDC), so no npm token is involved. It runs in the `npm-publish` environment, which refuses runs from any other branch and needs a second person to approve each run.
+For a failed verification, publication, or finalization, select **Re-run failed jobs** on the **original Release run**. GitHub retains the successful upstream jobs and their outputs; a publisher retry downloads the original artifact and skips only versions with matching integrity. If only finalization failed, only finalization needs to run. npm rejects a misconfigured trusted publisher only when that package's upload is attempted, so a release can stop partway with some packages published. Correct the package's npm settings, then re-run the failed jobs. Existing lightweight or annotated tags must resolve to the original commit; conflicting tags or GitHub releases are never overwritten.
 
-1. Create a `chore-vX.Y.Z` branch from an up-to-date `main` and push it
-2. Go to the GitHub Actions tab in the repository
-3. Select the "Release" workflow
-4. Click "Run workflow" and select the release branch
-5. Select the release type (major, minor, patch)
-6. Choose whether it should be a pre-release. Tick "Dry run" to check the npm setup without versioning or publishing anything
-7. Click "Run workflow"
-8. Ask one of the `npm-publish` environment's reviewers (Settings > Environments) to approve the run. Nothing runs until then, and you can't approve a run you started
-9. When the run finishes, open a PR from the release branch into `main` titled `chore: release vX.Y.Z`, so the changelog and version bump land on `main`
+Do not select **Re-run all jobs** or dispatch a new workflow to finish a partial release. Until the publish job starts, nothing is on npm, so a re-run can safely rebuild and reassemble. Once it has started, a guard refuses to replace the original artifacts, even if the job was cancelled while waiting for approval. GitHub re-runs jobs only from the latest attempt, so **Re-run all jobs** at that point leaves no job that can finish the release, and the version must be [abandoned](#abandoning-a-version). Do not delete artifacts or change the guard to force a rebuild.
 
-The GitHub Action will:
+GitHub permits [rerunning jobs for up to 30 days](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs). Complete automated recovery within that window and while the original artifacts and trusted outputs remain available. If a required artifact/output is missing or expired, or the original workflow code needs fixing to recover, stop for a separately reviewed maintainer recovery using the retained exact bytes and recorded identity. A new build or a newly computed digest is not a substitute for that identity. If recovery is not practical, abandon the version.
 
-- Check that npm trusted publishing is set up for every package
-- Generate the PR-based changelog with the next version at the top
-- Bump the version according to the release type, and push the commit and tag to the release branch
-- Build and test the code, then publish the packages to npm with provenance
-- Create a GitHub release with the changelog
+Production releases share a [queued concurrency group](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency) and are never automatically cancelled by a newer run. The queue prevents concurrent channel updates; previous-release checks also prevent advancing past an unfinished release. Manual dry runs use that group too. The final GitHub release records the source SHA, manifest digest, and original artifact link for investigation.
+
+### Abandoning a version
+
+Use this only when a release cannot be finished: for example, installation verification rejects a package, npm reports an integrity conflict, or all jobs were re-run after publishing started. Preparation and planning refuse to move past a version that has no tag and GitHub release, so record the abandoned version before preparing the next one:
+
+1. Cancel the original Release run if it is still waiting, and do not re-run it later. Merge the fix for the cause into `main`.
+2. Compare each package's `dist.integrity` on npm with its `integrity` in `manifest.json` from the original run's assembled artifact. If all of them match, nothing is abandoned: create the tag and a normal GitHub release from its changelog section, and stop here. If a published package differs or cannot be checked, find out how it was published before continuing. Leave published packages in place; the next version replaces them on `latest` or `beta`.
+3. Tag the original release commit and create its GitHub release. Marking it as a pre-release keeps it from becoming the latest GitHub release, and stops planning from accepting an abandoned stable version again.
+
+   ```bash
+   gh release create vX.Y.Z --target <release-commit-sha> --prerelease --title "vX.Y.Z (abandoned)" --notes "Not fully published to npm. Use the next version."
+   ```
+
+4. Run **Prepare release** with `patch` after a stable version or `prerelease` after a beta. The new changelog section covers only changes since the abandoned tag, so add a line in the release PR saying that the abandoned version's changes ship in it too.
+
+### Required rollout configuration
+
+Reviewed source is the release security boundary, so these settings must stay in place. All were confirmed on 2026-12-22:
+
+- The repository's default workflow token permissions are read-only, and Actions cannot create or approve PRs. Each workflow must still declare only the permissions its jobs need; build, integration tests, and PR-title checks explicitly use `contents: read`.
+- `main` requires one approval, code-owner review, approval of the most recent push, resolved conversations, and an up-to-date "Build all packages and run tests" check. New pushes dismiss stale approvals, and force pushes are not allowed. The rules apply to administrators, with no bypass allowances.
+- The `npm-publish` environment requires approval from `@jim-counter`, `@EmilFattakhov`, or `@0xjeremyfrank`, prevents self-review, and cannot be bypassed by administrators. Keep these reviewers during rollout.
+- Every package's npm trusted publisher binds to `autonomys/auto-sdk`, workflow filename `release.yaml`, and environment `npm-publish`, with direct publishing permitted, and its publishing access disallows tokens that bypass two-factor authentication. Complete this for each new package before its first automated release. No npm token or custom OIDC exchange is needed. The old `verify-npm-trusted-publishing.js` preflight has been removed; npm handles its own token exchange, and reports a misconfigured package only when its upload is attempted.
+- Artifact and log retention is 90 days, the maximum available, which matches the production artifacts. Preserve the assembly summary/outputs throughout recovery. Never use the shadow pipeline's seven-day compiled or fourteen-day assembled artifacts for production recovery.
+
+Two steps remain before the first production release. Both depend on this workflow being on `main`:
+
+- **Code ownership.** `.github/CODEOWNERS` assigns every file to `@jim-counter`, `@EmilFattakhov`, and `@0xjeremyfrank`, who all have write access; one of their approvals is enough. It takes effect only once the file is on `main`. Until then, the code-owner rule has no owners to enforce.
+- **Environment branches.** `npm-publish` still allows `chore-v*` as well as `main`, because the previous release process runs from those branches. Remove `chore-v*` once this workflow is on `main`, not before. Old branches retain the previous release workflow, so leaving it allowed would let them publish.
+
+Merge the publisher changes and the v1.8.0 version bump into `main` before this integration, and do not bump `lerna.json` in the integration PR. A manual production dry run can verify wiring before the next normal release.
+
+Previously, `build.yaml` had no permissions block and ran `yarn install` on same-repository PRs. PR or dependency code could therefore obtain a write-capable token and submit a PR approval that could count toward the single required review. Explicit read-only workflow permissions close that path for these workflows, and the read-only default and Actions approval restriction close it for any workflow that omits them. All the settings above, including code ownership, are prerequisites before ever dropping the `npm-publish` environment reviewers. They are maintained by hand; no workflow applies or checks them.
 
 ## Changelog Format
 
@@ -267,13 +267,9 @@ After a release is made:
 
 ## Troubleshooting
 
-If you encounter issues during the release process:
-
-1. Check the GitHub Actions logs for any errors
-2. If the run is waiting, it needs approval from an `npm-publish` reviewer other than you. If it was refused, check that it was started from a `chore-v*` branch
-3. If the "Verify npm trusted publishing" step fails, its output lists each package npm rejected and the settings that package's trusted publisher needs on npmjs.com
-4. If publishing fails with an authorization error after that step passed, check that the package's trusted publisher allows publishing directly. The step can't check this, and npm defaults new trusted publishers to staged publishing only
-5. Verify your Git configuration is correct
-6. For changelog generation issues, ensure your GITHUB_TOKEN has adequate permissions
-
-For more assistance, contact the core development team.
+1. Inspect the failed job in the original Release run. A waiting publisher needs an `npm-publish` reviewer other than the person who initiated it.
+2. For partial publication, follow the retry rules above. A successful npm command is not sufficient: the publisher must verify the registry's exact integrity before continuing.
+3. For an authorization failure, check the package's trusted-publisher repository, workflow, environment, and direct-publish permission. For a new package, complete the manual first-publish setup described above.
+4. A mismatched registry integrity, unsupported existing dist-tag, conflicting Git tag, or conflicting GitHub release needs explicit maintainer investigation. Do not bypass checks or overwrite the conflicting state.
+5. If preparation says the previous release is incomplete, finish that release's publication and finalization, or abandon the version as described above. If the version branch already exists, open its PR from the compare view instead of rerunning preparation over it.
+6. Review changelog output before merging, especially after updating a release branch with newer `main` changes.
