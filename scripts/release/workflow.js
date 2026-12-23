@@ -8,7 +8,6 @@ const { execFileSync, spawnSync } = require('node:child_process')
 const { releaseVersion, newerThan: isNewer } = require('./publish')
 
 const REPOSITORY = 'autonomys/auto-sdk'
-const ASSEMBLY_JOB = 'Assemble release packages'
 const PUBLISH_JOB = 'Publish verified packages'
 const git = (repo, args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8' }).trim()
 const versionInfo = (version) => ({ version, ...releaseVersion(version) })
@@ -101,12 +100,12 @@ const tagCommit = (repo, version) => {
 const requireCompletedRelease = async (repo, version, api) => {
   if (!tagCommit(repo, version))
     throw new Error(
-      `v${version} has no tag; finish its original Release run before preparing or publishing another version`,
+      `v${version} has no tag; finish its original Release run, or abandon it as described in RELEASE.md, before preparing or publishing another version`,
     )
   const release = await api(`releases/tags/v${version}`, { optional: true })
   if (!release || release.draft || release.tag_name !== `v${version}`)
     throw new Error(
-      `v${version} has no completed GitHub release; finish its original Release run first`,
+      `v${version} has no completed GitHub release; finish its original Release run, or abandon it as described in RELEASE.md, first`,
     )
 }
 const checkExistingRelease = (existing, version, tag) => {
@@ -169,12 +168,9 @@ const guardAssembly = async ({ env, api }) => {
       if (!Number.isInteger(job.run_attempt) || job.run_attempt < 1)
         throw new Error('Invalid prior job identity')
       if (job.run_attempt >= attempt) continue
-      if (
-        (job.name === ASSEMBLY_JOB && job.conclusion === 'success') ||
-        (job.name === PUBLISH_JOB && job.status !== 'queued' && job.conclusion !== 'skipped')
-      )
+      if (job.name === PUBLISH_JOB && job.status !== 'queued' && job.conclusion !== 'skipped')
         throw new Error(
-          'Original release artifacts are sealed. Re-run only failed verification, publishing, or finalization jobs; never rebuild or reassemble this release',
+          'Publishing was already attempted, so the original release artifacts are sealed. If re-running only the failed jobs cannot finish this release, see "Abandoning a version" in RELEASE.md',
         )
     }
     seen += result.jobs.length
@@ -288,7 +284,6 @@ if (require.main === module) {
 }
 
 module.exports = {
-  ASSEMBLY_JOB,
   PUBLISH_JOB,
   githubApi,
   versionInfo,

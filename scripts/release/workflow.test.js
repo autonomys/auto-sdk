@@ -5,7 +5,6 @@ const path = require('node:path')
 const { execFileSync } = require('node:child_process')
 const { test } = require('node:test')
 const {
-  ASSEMBLY_JOB,
   PUBLISH_JOB,
   githubApi,
   nextVersion,
@@ -185,6 +184,27 @@ test('planning refuses wrong context, rollback, incomplete prior releases and co
   const conflict = fixture(t)
   conflict.git(['tag', 'v1.2.3', conflict.env.BEFORE])
   await assert.rejects(planRelease(conflict), /different commit/)
+})
+
+test('an abandoned version recorded as a pre-release lets the next version ship', async (t) => {
+  const f = fixture(t)
+  const abandoned = { ...f.env }
+  f.metadata('1.2.4')
+  f.env.BEFORE = abandoned.GITHUB_SHA
+  f.env.GITHUB_SHA = f.commit()
+  const api = async (route) =>
+    route === 'releases/tags/v1.2.4' ? undefined : f.api(route, { optional: true })
+  await assert.rejects(planRelease({ ...f, api }), /v1\.2\.3 has no tag/)
+  f.git(['tag', 'v1.2.3', abandoned.GITHUB_SHA])
+  await assert.rejects(planRelease({ ...f, api }), /no completed GitHub release/)
+  f.state.release = { tag_name: 'v1.2.3', draft: false, prerelease: true }
+  assert.deepEqual(await planRelease({ ...f, api }), {
+    version: '1.2.4',
+    tag: 'latest',
+    release: true,
+  })
+  f.git(['checkout', '--quiet', '--detach', abandoned.GITHUB_SHA])
+  await assert.rejects(planRelease({ ...f, env: abandoned }), /conflicting GitHub release/)
 })
 
 test('version choices support stable bumps, numeric betas and promotion without another bump', () => {
@@ -438,15 +458,12 @@ const releaseJob = (id) => {
   return blocks[1].split(/\n  \S/)[0]
 }
 
-test('retry guard job names match the production workflow', () => {
-  for (const [id, expected] of [
-    ['assemble', ASSEMBLY_JOB],
-    ['publish', PUBLISH_JOB],
-  ]) {
-    const names = [...releaseJob(id).matchAll(/^    name: (.+)$/gm)]
-    assert.equal(names.length, 1, `Expected one name for ${id}`)
-    assert.equal(names[0][1], expected, `${id} must retain the name used by guardAssembly`)
-  }
+test('the publish job keeps the name used by the rebuild guard', () => {
+  const names = [...releaseJob('publish').matchAll(/^    name: (.+)$/gm)]
+  assert.deepEqual(
+    names.map(([, name]) => name),
+    [PUBLISH_JOB],
+  )
 })
 
 test('publishing requires installation verification of the same artifact with the same npm', () => {
@@ -469,45 +486,46 @@ test('publishing requires installation verification of the same artifact with th
   assert.equal(new Set(nodeVersions.map(([, version]) => version)).size, 1)
 })
 
-test('rebuild guard permits initial attempts and retries before assembly succeeded', async () => {
+test('rebuild guard permits initial attempts and any retry before publishing starts', async () => {
   const env = { GITHUB_RUN_ID: '123', GITHUB_RUN_ATTEMPT: '1' }
   await guardAssembly({ env, api: () => assert.fail('first attempt needs no history') })
   env.GITHUB_RUN_ATTEMPT = '2'
-  await guardAssembly({
-    env,
-    api: async () => ({
-      total_count: 3,
-      jobs: [
-        {
-          name: 'Assemble release packages',
-          run_attempt: 1,
-          status: 'completed',
-          conclusion: 'failure',
-        },
-        {
-          name: 'Publish verified packages',
-          run_attempt: 1,
-          status: 'completed',
-          conclusion: 'skipped',
-        },
-        {
-          name: 'Assemble release packages',
-          run_attempt: 2,
-          status: 'in_progress',
-          conclusion: null,
-        },
-      ],
-    }),
-  })
+  for (const conclusion of ['failure', 'success'])
+    await guardAssembly({
+      env,
+      api: async () => ({
+        total_count: 3,
+        jobs: [
+          {
+            name: 'Assemble release packages',
+            run_attempt: 1,
+            status: 'completed',
+            conclusion,
+          },
+          {
+            name: 'Publish verified packages',
+            run_attempt: 1,
+            status: 'completed',
+            conclusion: 'skipped',
+          },
+          {
+            name: 'Assemble release packages',
+            run_attempt: 2,
+            status: 'in_progress',
+            conclusion: null,
+          },
+        ],
+      }),
+    })
 })
 
-test('rebuild guard searches all pages and stops after sealing or a publish attempt', async () => {
+test('rebuild guard searches all pages and stops after a publish attempt', async () => {
   for (const job of [
     {
-      name: 'Assemble release packages',
+      name: 'Publish verified packages',
       run_attempt: 1,
-      conclusion: 'success',
-      status: 'completed',
+      conclusion: null,
+      status: 'waiting',
     },
     {
       name: 'Publish verified packages',

@@ -95,7 +95,7 @@ The `<scope>` is optional and should be the name of the affected package or comp
 
 Stable changelog sections and their GitHub release notes include all changes since the last stable tag, including changes already described in beta releases. For example, promoting `1.7.0-beta.2` to `1.7.0` uses the preceding stable release as its baseline, not `beta.2`. The stable comparison link uses that same baseline. Beta notes remain incremental from the preceding release. Preparation stops if it cannot find the required baseline tag.
 
-Preparation requires the current version to have both a Git tag and a completed GitHub release. Finish a partial release before preparing another. If a proposal branch already exists, review or resolve it explicitly; preparation never force-pushes over it.
+Preparation requires the current version to have both a Git tag and a completed GitHub release. Finish a partial release, or [abandon the version](#abandoning-a-version), before preparing another. If a proposal branch already exists, review or resolve it explicitly; preparation never force-pushes over it.
 
 To exercise the production build/assembly/installation path without publishing, manually dispatch **Release** on `main`. Manual runs have no publishing job, OIDC permission, or repository-writing finalizer. They do not test live npm authentication. There is no canary phase; the first real version-changing merge is a normal release.
 
@@ -205,13 +205,27 @@ Publishing depends on two conditions in `release.yaml`:
 
 Production builds and assemblies are retained for 90 days, subject to the repository/organization retention policy. The assembly job records the artifact ID, source commit, and manifest SHA-256 in its outputs and summary. Downloads always use the exact artifact ID, and the publisher receives the source commit and digest independently through `needs.assemble.outputs`.
 
-For a failed verification, publication, or finalization, select **Re-run failed jobs** on the **original Release run**. GitHub retains the successful upstream jobs and their outputs; a publisher retry downloads the original artifact and skips only versions with matching integrity. If only finalization failed, only finalization needs to run. Existing lightweight or annotated tags must resolve to the original commit; conflicting tags or GitHub releases are never overwritten.
+For a failed verification, publication, or finalization, select **Re-run failed jobs** on the **original Release run**. GitHub retains the successful upstream jobs and their outputs; a publisher retry downloads the original artifact and skips only versions with matching integrity. If only finalization failed, only finalization needs to run. npm rejects a misconfigured trusted publisher only when that package's upload is attempted, so a release can stop partway with some packages published. Correct the package's npm settings, then re-run the failed jobs. Existing lightweight or annotated tags must resolve to the original commit; conflicting tags or GitHub releases are never overwritten.
 
-Do not select **Re-run all jobs**, rerun a successful build/assembly, or dispatch a new workflow to finish a partial release. A guard checks previous attempts before building or assembling and refuses to replace artifacts after any successful assembly or publication attempt. Retrying a build or assembly that has never succeeded is allowed. If the wrong jobs were rerun, stop and use the original failed job/attempt; do not delete artifacts or change the guard to force a rebuild.
+Do not select **Re-run all jobs** or dispatch a new workflow to finish a partial release. Until the publish job starts, nothing is on npm, so a re-run can safely rebuild and reassemble. Once it has started, a guard refuses to replace the original artifacts, even if the job was cancelled while waiting for approval. GitHub re-runs jobs only from the latest attempt, so **Re-run all jobs** at that point leaves no job that can finish the release, and the version must be [abandoned](#abandoning-a-version). Do not delete artifacts or change the guard to force a rebuild.
 
-GitHub permits [rerunning jobs for up to 30 days](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs). Complete automated recovery within that window and while the original artifacts and trusted outputs remain available. If a required artifact/output is missing or expired, or the original workflow code needs fixing to recover, stop for a separately reviewed maintainer recovery using the retained exact bytes and recorded identity. A new build or a newly computed digest is not a substitute for that identity.
+GitHub permits [rerunning jobs for up to 30 days](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs). Complete automated recovery within that window and while the original artifacts and trusted outputs remain available. If a required artifact/output is missing or expired, or the original workflow code needs fixing to recover, stop for a separately reviewed maintainer recovery using the retained exact bytes and recorded identity. A new build or a newly computed digest is not a substitute for that identity. If recovery is not practical, abandon the version.
 
 Production releases share a [queued concurrency group](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency) and are never automatically cancelled by a newer run. The queue prevents concurrent channel updates; previous-release checks also prevent advancing past an unfinished release. Manual dry runs use that group too. The final GitHub release records the source SHA, manifest digest, and original artifact link for investigation.
+
+### Abandoning a version
+
+Use this only when a release cannot be finished: for example, installation verification rejects a package, npm reports an integrity conflict, or all jobs were re-run after publishing started. Preparation and planning refuse to move past a version that has no tag and GitHub release, so record the abandoned version before preparing the next one:
+
+1. Cancel the original Release run if it is still waiting, and do not re-run it later. Merge the fix for the cause into `main`.
+2. Check which packages reached npm at that version. If all of them did, nothing is abandoned: create the tag and a normal GitHub release from its changelog section, and stop here. Otherwise leave the published ones in place; the next version replaces them on `latest` or `beta`.
+3. Tag the original release commit and create its GitHub release. Marking it as a pre-release keeps it from becoming the latest GitHub release, and stops planning from accepting an abandoned stable version again.
+
+   ```bash
+   gh release create vX.Y.Z --target <release-commit-sha> --prerelease --title "vX.Y.Z (abandoned)" --notes "Not fully published to npm. Use the next version."
+   ```
+
+4. Run **Prepare release** with `patch` after a stable version or `prerelease` after a beta. The new changelog section covers only changes since the abandoned tag, so add a line in the release PR saying that the abandoned version's changes ship in it too.
 
 ### Required rollout configuration
 
@@ -220,7 +234,7 @@ Reviewed source is the release security boundary, so these settings must stay in
 - The repository's default workflow token permissions are read-only, and Actions cannot create or approve PRs. Each workflow must still declare only the permissions its jobs need; build, integration tests, and PR-title checks explicitly use `contents: read`.
 - `main` requires one approval, code-owner review, approval of the most recent push, resolved conversations, and an up-to-date "Build all packages and run tests" check. New pushes dismiss stale approvals, and force pushes are not allowed. The rules apply to administrators, with no bypass allowances.
 - The `npm-publish` environment requires approval from `@jim-counter`, `@EmilFattakhov`, or `@0xjeremyfrank`, prevents self-review, and cannot be bypassed by administrators. Keep these reviewers during rollout.
-- Every package's npm trusted publisher binds to `autonomys/auto-sdk`, workflow filename `release.yaml`, and environment `npm-publish`, with direct publishing permitted, and its publishing access disallows tokens that bypass two-factor authentication. Repeat this for each new package. No npm token or custom OIDC exchange is needed. The old `verify-npm-trusted-publishing.js` preflight has been removed; npm handles its own token exchange.
+- Every package's npm trusted publisher binds to `autonomys/auto-sdk`, workflow filename `release.yaml`, and environment `npm-publish`, with direct publishing permitted, and its publishing access disallows tokens that bypass two-factor authentication. Complete this for each new package before its first automated release. No npm token or custom OIDC exchange is needed. The old `verify-npm-trusted-publishing.js` preflight has been removed; npm handles its own token exchange, and reports a misconfigured package only when its upload is attempted.
 - Artifact and log retention is 90 days, the maximum available, which matches the production artifacts. Preserve the assembly summary/outputs throughout recovery. Never use the shadow pipeline's seven-day compiled or fourteen-day assembled artifacts for production recovery.
 
 Two steps remain before the first production release. Both depend on this workflow being on `main`:
@@ -257,5 +271,5 @@ After a release is made:
 2. For partial publication, follow the retry rules above. A successful npm command is not sufficient: the publisher must verify the registry's exact integrity before continuing.
 3. For an authorization failure, check the package's trusted-publisher repository, workflow, environment, and direct-publish permission. For a new package, complete the manual first-publish setup described above.
 4. A mismatched registry integrity, unsupported existing dist-tag, conflicting Git tag, or conflicting GitHub release needs explicit maintainer investigation. Do not bypass checks or overwrite the conflicting state.
-5. If preparation says the previous release is incomplete, finish that release's publication and finalization. If the version branch already exists, open its PR from the compare view instead of rerunning preparation over it.
+5. If preparation says the previous release is incomplete, finish that release's publication and finalization, or abandon the version as described above. If the version branch already exists, open its PR from the compare view instead of rerunning preparation over it.
 6. Review changelog output before merging, especially after updating a release branch with newer `main` changes.
