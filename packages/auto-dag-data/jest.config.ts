@@ -1,6 +1,6 @@
-const { createDefaultEsmPreset } = require('ts-jest')
+import { createDefaultEsmPreset } from 'ts-jest'
 
-module.exports = {
+export default {
   ...createDefaultEsmPreset(),
   extensionsToTreatAsEsm: ['.ts'],
   moduleNameMapper: {

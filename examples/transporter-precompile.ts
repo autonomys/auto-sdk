@@ -1,5 +1,5 @@
 import { balance } from '@autonomys/auto-consensus'
-import { createConnection, cryptoWaitReady, setupWallet } from '@autonomys/auto-utils'
+import { createConnection, cryptoWaitReady } from '@autonomys/auto-utils'
 import {
   getMinimumTransferAmount,
   isPrecompileDeployed,

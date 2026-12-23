@@ -74,45 +74,45 @@ async function generateCSS() {
 :root {
 `
       // Process all token groups
-      cssContent += `  /* Color Variables */\n`
+      cssContent += '  /* Color Variables */\n'
       cssContent += generateCssVariables(colors.drive, 'drive')
 
-      cssContent += `\n  /* Semantic Colors (Light Theme) */\n`
+      cssContent += '\n  /* Semantic Colors (Light Theme) */\n'
       cssContent += generateCssVariables(colors.explorer, 'explorer')
 
-      cssContent += `\n  /* Typography */\n`
+      cssContent += '\n  /* Typography */\n'
       cssContent += generateCssVariables(typography.fontFamilies, 'font-family')
 
-      cssContent += `\n  /* Font Sizes */\n`
+      cssContent += '\n  /* Font Sizes */\n'
       cssContent += generateCssVariables(typography.fontSizes, 'font-size')
 
-      cssContent += `\n  /* Font Weights */\n`
+      cssContent += '\n  /* Font Weights */\n'
       cssContent += generateCssVariables(typography.fontWeights, 'font-weight')
 
-      cssContent += `\n  /* Line Heights */\n`
+      cssContent += '\n  /* Line Heights */\n'
       cssContent += generateCssVariables(typography.lineHeights, 'line-height')
 
       if (typography.letterSpacings) {
-        cssContent += `\n  /* Letter Spacing */\n`
+        cssContent += '\n  /* Letter Spacing */\n'
         cssContent += generateCssVariables(typography.letterSpacings, 'letter-spacing')
       }
 
-      cssContent += `\n  /* Spacing */\n`
+      cssContent += '\n  /* Spacing */\n'
       cssContent += generateCssVariables(spacing.spacing, 'spacing')
 
-      cssContent += `\n  /* Border Radius */\n`
+      cssContent += '\n  /* Border Radius */\n'
       Object.entries(spacing.borderRadius).forEach(([name, value]) => {
         const key = name === 'DEFAULT' ? 'default' : name.toLowerCase()
         cssContent += `  --radius-${key}: ${value};\n`
       })
 
-      cssContent += `\n  /* Shadows */\n`
+      cssContent += '\n  /* Shadows */\n'
       cssContent += generateCssVariables(shadows.shadows, 'shadow')
 
-      cssContent += `\n  /* Component Shadows */\n`
+      cssContent += '\n  /* Component Shadows */\n'
       cssContent += generateCssVariables(shadows.componentShadows, 'shadow')
 
-      cssContent += `}\n`
+      cssContent += '}\n'
 
       return cssContent
     }
