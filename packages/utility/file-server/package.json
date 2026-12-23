@@ -1,7 +1,7 @@
 {
   "name": "@autonomys/file-server",
   "packageManager": "yarn@4.19.0",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "license": "MIT",
   "type": "module",
   "repository": {
@@ -40,9 +40,9 @@
     "typescript": "^5.9.3"
   },
   "dependencies": {
-    "@autonomys/asynchronous": "^1.7.0",
-    "@autonomys/auto-dag-data": "^1.7.0",
-    "@autonomys/auto-utils": "^1.7.0",
+    "@autonomys/asynchronous": "^1.8.0",
+    "@autonomys/auto-dag-data": "^1.8.0",
+    "@autonomys/auto-utils": "^1.8.0",
     "@keyvhq/sqlite": "^2.2.12",
     "cache-manager": "^7.2.9",
     "express": "^4.22.3",
