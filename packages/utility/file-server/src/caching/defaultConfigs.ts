@@ -24,7 +24,6 @@ export const defaultMemoryAndSqliteConfig = ({
         serialize: stringify,
         store: new LRUCache<string, string>({
           maxSize: cacheMaxSize,
-          maxEntrySize: Number.MAX_SAFE_INTEGER,
           sizeCalculation: (value) => {
             const { value: parsedValue } = JSON.parse(value)
             return Number(parsedValue?.size ?? 0)
@@ -59,7 +58,6 @@ export const defaultInitMemoryConfig = ({
         serialize: stringify,
         store: new LRUCache<string, string>({
           maxSize: cacheMaxSize,
-          maxEntrySize: Number.MAX_SAFE_INTEGER,
           sizeCalculation: (value) => {
             const { value: parsedValue } = JSON.parse(value)
             return Number(parsedValue?.size ?? 0)
